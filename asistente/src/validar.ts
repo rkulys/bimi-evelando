@@ -24,11 +24,18 @@ export function marcasEnArchivo(bytes: ArrayBuffer): string[] {
   return [...new Set(MARCAS.filter(([re]) => re.test(texto)).map(([, m]) => m))];
 }
 
+/** ¿La libreta es de otro país? Se aceptan; solo cambia qué se controla. */
+export function esExtranjera(datos: Record<string, unknown>): boolean {
+  const pais = String(datos.pais ?? '').trim().toLowerCase();
+  return !!pais && !/^(uruguay|uy|rou|república oriental del uruguay)$/.test(pais);
+}
+
 /** Problemas objetivos en los datos leídos de la libreta. */
 export function problemasLibreta(datos: Record<string, unknown>, hoy: string): string[] {
   const p: string[] = [];
   const ci = String(datos.cedula ?? '');
-  if (ci && !cedulaValida(ci)) p.push(`la cédula ${ci} no es válida (no cierra el dígito verificador): o se leyó mal o el documento es falso`);
+  // El dígito verificador es solo de la cédula uruguaya: en una libreta extranjera el número es otro documento.
+  if (ci && !esExtranjera(datos) && !cedulaValida(ci)) p.push(`la cédula ${ci} no es válida (no cierra el dígito verificador): o se leyó mal o el documento es falso`);
   const v = String(datos.vencimiento ?? '');
   if (v && !/^\d{4}-\d{2}-\d{2}$/.test(v)) p.push(`no se entiende el vencimiento "${v}"`);
   else if (v && v < hoy) p.push(`la libreta venció el ${v.split('-').reverse().join('/')}`);
