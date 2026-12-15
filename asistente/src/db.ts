@@ -10,6 +10,7 @@ export interface Env {
   MODEL: string;
   WA_PROVIDER: string;
   WA_MODE?: string;
+  BASE_PATH?: string;
   WA_API_BASE?: string;
   GRAPH_VERSION: string;
   WA_TOKEN?: string;
@@ -28,7 +29,7 @@ export interface Reserva {
   id: string; auto_id: string; wa_id: string | null; nombre: string | null; telefono: string | null;
   edad: number | null; antiguedad: number | null; direccion: string | null; barrio: string | null;
   inicio: string; fin: string; dias: number; total: number; recargo: number; ubicacion: string | null;
-  estado: 'pendiente_docs' | 'pendiente_aprobacion' | 'pendiente_sena' | 'confirmada' | 'cancelada' | 'rechazada';
+  estado: 'pendiente_docs' | 'pendiente_aprobacion' | 'pendiente_sena' | 'confirmada' | 'vencida' | 'cancelada' | 'rechazada';
   notas: string; vence: string | null; origen: string; creado: string; actualizado: string;
 }
 export interface Documento {
@@ -36,7 +37,8 @@ export interface Documento {
   tipo: string | null; datos: string | null; observaciones: string | null; alertas: string | null; creado: string;
 }
 
-export const ACTIVAS = `('pendiente_docs','pendiente_aprobacion','pendiente_sena','confirmada')`;
+// Solo bloquean el auto las reservas enviadas (esperando seña, con plazo) y las confirmadas.
+export const ACTIVAS = `('pendiente_sena','confirmada')`;
 export const ABIERTAS = `('pendiente_docs','pendiente_aprobacion','pendiente_sena')`;
 export const uid = (p = '') => p + Date.now().toString(36) + crypto.getRandomValues(new Uint32Array(1))[0].toString(36);
 export const ahoraTxt = () => fmtLocal(ahoraLocal());
