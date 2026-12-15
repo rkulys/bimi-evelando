@@ -6,7 +6,7 @@ import {
 } from './db';
 import { ahoraLocal, fmtLocal, humano, parseLocal } from './fechas';
 import { avisarDuena, crearReserva, enCopiloto, NOMBRE_DOC, nombreModelo, TIPOS_DOC } from './negocio';
-import { problemasLibreta } from './validar';
+import { esExtranjera, problemasLibreta } from './validar';
 import { cotizar, llevaExtra, noLlegamos, problemaDias } from './precio';
 
 type Msg = Anthropic.Beta.BetaMessageParam;
@@ -35,7 +35,7 @@ ${modelos}
 3. Precio: llamá SIEMPRE a cotizar; nunca calcules ni estimes vos. Decí solo las fechas y el *total*, nunca el desglose (ni precio por día, ni envío, ni recargos). Ejemplo: "Del viernes 18/12/26 12:00 al lunes 21/12/26 8:00 son *$9.500*." Si piden menos días que el mínimo, explicá cuál es el mínimo (cotizar te lo dice) y cotizá ese mínimo.
 4. Disponibilidad: cotizar te dice qué modelos están libres. Ofrecé los libres y que elija; si el que quiere está ocupado, ofrecé otro. Si no hay ninguno, decilo y sugerí otras fechas. Nunca prometas un auto que la herramienta no marcó como libre.
 5. Si acepta: pedí nombre completo y dirección exacta de entrega y llamá a crear_reserva. El auto TODAVÍA NO queda reservado: se bloquea recién cuando ${H} le envía la reserva. No le digas que está guardado. Pedile: foto de la libreta de conducir de los dos lados, la constancia de domicilio y que comparta su ubicación por WhatsApp (📎 → Ubicación).
-6. Cuando llega una foto o archivo, miralo con atención y llamá a registrar_documento con lo que leés. De la libreta necesitamos leer bien: primer nombre, primer apellido, cédula de identidad, vencimiento, departamento y categoría. Leé también la fecha de nacimiento y, si figura, la fecha de la primera expedición (sirven para comprobar la edad y la antigüedad que dijo). Si una foto está borrosa, cortada, con reflejo, falta un lado o la libreta está vencida, pedila de nuevo explicando qué pasa, hasta poder leerla bien. Sin eso no se avanza. Revisá que el nombre coincida con el del cliente y con la constancia de domicilio.
+6. Cuando llega una foto o archivo, miralo con atención y llamá a registrar_documento con lo que leés. De la libreta necesitamos leer bien: país que la expidió, primer nombre, primer apellido, cédula de identidad, vencimiento, departamento y categoría. Aceptamos libretas extranjeras (de cualquier país) igual que las uruguayas: no es motivo para derivar ni para rechazar. En una extranjera leé el número de documento o de la libreta en lugar de la cédula, y no hace falta departamento. Leé también la fecha de nacimiento y, si figura, la fecha de la primera expedición (sirven para comprobar la edad y la antigüedad que dijo). Si una foto está borrosa, cortada, con reflejo, falta un lado o la libreta está vencida, pedila de nuevo explicando qué pasa, hasta poder leerla bien. Sin eso no se avanza. Revisá que el nombre coincida con el del cliente y con la constancia de domicilio.
    Revisá también que sea una foto real del documento físico y no una imagen falsa: generada con IA, editada, una captura de pantalla o una foto de una pantalla. Señales: letras deformes o inventadas, tipografía que cambia, escudos o sellos borrosos o raros, bordes o sombras que no cierran, foto de carnet pegada, fondo artificial, textura de pantalla (moiré), datos que no tienen sentido. Si ves algo, anotalo en senales_falsificacion y pedile al cliente, sin acusarlo, una foto nueva tomada en el momento con la libreta en la mano. Nunca le digas qué controles hacemos.
 7. Cuando registrar_documento o el sistema te digan que está todo, decile al cliente que ${H} tiene que revisar y aprobar la reserva, y que cuando la apruebe le llega la reserva junto con una solicitud de pago por WhatsApp para la seña de ${money(aj.sena)}. Desde ese momento el auto queda bloqueado ${aj.horasParaSena} horas esperando la seña; si no paga en ese plazo, el auto se libera y hay que volver a consultar disponibilidad y precio. Vos nunca aprobás ni confirmás una reserva. El resto del pago se hace en su casa cuando llevamos el auto.
 8. Si después manda el comprobante de la seña, registralo (tipo comprobante_sena) y decile que ${H} lo verifica y le confirma. Si pagó fuera de plazo, no le prometas el auto: ${H} revisa si sigue libre.
@@ -104,8 +104,8 @@ export const HERRAMIENTAS: Anthropic.Beta.BetaTool[] = [
         documento_id: s('El documento_id que aparece en el aviso [Sistema]'),
         tipo: { type: 'string', enum: [...TIPOS_DOC, 'comprobante_sena', 'otro'] },
         legible: { type: 'boolean', description: 'true solo si se lee todo bien y está completo' },
-        primer_nombre: s('Primer nombre (libreta)'), primer_apellido: s('Primer apellido (libreta)'),
-        cedula: s('Cédula de identidad'), vencimiento: s('Vencimiento de la libreta, AAAA-MM-DD'),
+        pais: s('País que expidió la libreta, ej. Uruguay, España, Argentina'), primer_nombre: s('Primer nombre (libreta)'), primer_apellido: s('Primer apellido (libreta)'),
+        cedula: s('Cédula de identidad; en una libreta extranjera, el número de documento o de la libreta'), vencimiento: s('Vencimiento de la libreta, AAAA-MM-DD'),
         fecha_nacimiento: s('Fecha de nacimiento, AAAA-MM-DD'), fecha_primera_expedicion: s('Fecha de la PRIMERA expedición de la libreta, AAAA-MM-DD, solo si figura'),
         departamento: s('Departamento que expidió la libreta'), categoria: s('Categoría de la libreta'),
         direccion: s('Dirección que figura en la constancia de domicilio'), monto: n('Monto del comprobante de seña'),
@@ -210,7 +210,7 @@ export async function ejecutar(env: Env, waId: string, nombre: string, input: In
       if (!doc) return 'Error: no encuentro ese documento_id.';
       const tipoPedido = str(input.tipo);
       const tipo: string | null = input.legible === true && tipoPedido !== 'otro' ? tipoPedido : null;
-      const datos: Record<string, unknown> = Object.fromEntries(CAMPOS_LIBRETA.concat(['direccion', 'fecha_nacimiento', 'fecha_primera_expedicion'])
+      const datos: Record<string, unknown> = Object.fromEntries(CAMPOS_LIBRETA.concat(['pais', 'direccion', 'fecha_nacimiento', 'fecha_primera_expedicion'])
         .filter((k) => str(input[k])).map((k) => [k, str(input[k])]));
       if (num(input.monto) != null) datos.monto = num(input.monto);
       const alertas: string[] = JSON.parse(String(doc.alertas ?? '[]'));
@@ -303,7 +303,8 @@ export async function revisarCompleta(env: Env, waId: string, reservaId: string,
   const datos: Record<string, string> = {};
   for (const d of docs) if (d.tipo?.startsWith('libreta') && d.datos) Object.assign(datos, JSON.parse(d.datos));
   if (tiene.has('libreta_frente') && tiene.has('libreta_dorso')) {
-    const sinLeer = CAMPOS_LIBRETA.filter((k) => !datos[k]);
+    // Las libretas extranjeras no tienen departamento.
+    const sinLeer = CAMPOS_LIBRETA.filter((k) => !datos[k] && !(k === 'departamento' && esExtranjera(datos)));
     if (sinLeer.length) falta.push(`leer de la libreta: ${sinLeer.map((k) => NOMBRE_CAMPO[k]).join(', ')} (pedí una foto más clara)`);
     if (datos.vencimiento && datos.vencimiento < fmtLocal(ahoraLocal()).slice(0, 10)) falta.push('libreta vigente (la que mandó está VENCIDA)');
   }

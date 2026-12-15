@@ -60,6 +60,10 @@ describe('documentos', () => {
   it('libreta vencida', () => {
     expect(problemasLibreta({ cedula: '12345672', vencimiento: '2026-01-10' }, '2026-12-15')[0]).toContain('venció');
     expect(problemasLibreta({ cedula: '12345672', vencimiento: '2030-01-10' }, '2026-12-15')).toEqual([]);
+    // Libreta española: el DNI no es una cédula uruguaya y no se rechaza.
+    expect(problemasLibreta({ pais: 'España', cedula: '12718170-K', vencimiento: '2028-10-21' }, '2026-12-15')).toEqual([]);
+    expect(problemasLibreta({ pais: 'Uruguay', cedula: '12718170-K', vencimiento: '2028-10-21' }, '2026-12-15')[0]).toContain('cédula');
+    expect(problemasLibreta({ pais: 'España', cedula: 'X1', vencimiento: '2020-01-01' }, '2026-12-15')[0]).toContain('venció');
   });
   it('detecta marcas de IA en los metadatos', () => {
     const img = new TextEncoder().encode('\xff\xd8 ... <Iptc4xmpExt:DigitalSourceType>http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia</...>');
