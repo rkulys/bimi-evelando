@@ -1,0 +1,197 @@
+import { money, type Ajustes } from './config';
+import {
+  actualizarReserva, ahoraTxt, autos, disponibilidad, insertarReserva, leerAjustes, log, ocupadas, reserva, uid,
+  type Env, type Reserva,
+} from './db';
+import { aInstante, ahoraLocal, fmtLocal, humano, parseLocal } from './fechas';
+import { cotizar, problemaDias } from './precio';
+import { marcasEnArchivo } from './validar';
+import { enviarDocumento, enviarTexto } from './whatsapp';
+
+export const TIPOS_DOC = ['libreta_frente', 'libreta_dorso', 'constancia_domicilio'] as const;
+export const NOMBRE_DOC: Record<string, string> = {
+  libreta_frente: 'libreta (frente)', libreta_dorso: 'libreta (dorso)', constancia_domicilio: 'constancia de domicilio',
+};
+
+export function nombreModelo(aj: Ajustes, id: string) { return aj.modelos.find((m) => m.id === id)?.nombre ?? id; }
+
+export interface NuevaReserva {
+  waId: string | null; desde: string; hasta: string; modelo: string; barrio: string; direccion: string;
+  nombre: string; telefono?: string | null; edad?: number | null; antiguedad?: number | null; notas?: string;
+  estado?: Reserva['estado']; origen?: string; autoId?: string | null; total?: number | null;
+}
+
+/** Crea una reserva eligiendo una unidad libre del modelo. El precio lo calcula el servidor, nunca el modelo de IA. */
+export async function crearReserva(env: Env, n: NuevaReserva): Promise<{ ok: true; reserva: Reserva } | { ok: false; error: string }> {
+  const aj = await leerAjustes(env);
+  const i = parseLocal(n.desde), f = parseLocal(n.hasta);
+  if (i == null || f == null || f <= i) return { ok: false, error: 'Fechas inválidas.' };
+  const dias = problemaDias(aj, i, f);
+  if (dias && n.origen !== 'manual') return { ok: false, error: dias };
+  const ini = fmtLocal(i), fin = fmtLocal(f);
+  let autoId = n.autoId ?? null;
+  if (!autoId) {
+    const disp = await disponibilidad(env, aj, ini, fin);
+    const d = disp.find((x) => x.modelo === n.modelo);
+    if (!d) return { ok: false, error: `Modelo desconocido: ${n.modelo}` };
+    if (!d.libres.length) return { ok: false, error: `No hay ${d.nombre} libre en esas fechas.` };
+    autoId = d.libres[0].id;
+  } else if ((await ocupadas(env, ini, fin)).some((r) => r.auto_id === autoId)) {
+    return { ok: false, error: 'Ese auto ya está ocupado en esas fechas.' };
+  }
+  const auto = (await autos(env)).find((a) => a.id === autoId);
+  const c = cotizar(aj, i, f, n.barrio, auto?.modelo ?? n.modelo)!;
+  const ahora = ahoraTxt();
+  const r: Reserva = {
+    id: uid('r'), auto_id: autoId, wa_id: n.waId, nombre: n.nombre, telefono: n.telefono ?? n.waId,
+    edad: n.edad ?? null, antiguedad: n.antiguedad ?? null, direccion: n.direccion, barrio: n.barrio,
+    inicio: ini, fin, dias: c.dias, total: n.total ?? c.total, recargo: c.recargo, ubicacion: null,
+    estado: n.estado ?? 'pendiente_docs', notas: n.notas ?? '',
+    vence: (n.estado ?? 'pendiente_docs') === 'pendiente_docs' ? fmtLocal(ahoraLocal() + aj.horasParaDocumentos * 3_600_000) : null,
+    origen: n.origen ?? 'bot', creado: ahora, actualizado: ahora,
+  };
+  await insertarReserva(env, r);
+  return { ok: true, reserva: r };
+}
+
+export function datosPlantilla(aj: Ajustes, r: Reserva, modeloId: string) {
+  return {
+    nombre: r.nombre ?? '', telefono: r.telefono ?? '', modelo: nombreModelo(aj, modeloId),
+    desde: humano(parseLocal(r.inicio)!), hasta: humano(parseLocal(r.fin)!),
+    direccion: r.direccion ?? '', barrio: r.barrio ?? '', dias: String(r.dias), total: money(r.total), notas: r.notas ?? '',
+    sena: money(aj.sena), resto: money(r.total - aj.sena), datosTransferencia: aj.datosTransferencia.trim(),
+  };
+}
+export function render(tpl: string, d: Record<string, string>) {
+  return tpl.replace(/\{(\w+)\}/g, (m, k) => (k in d ? d[k] : m));
+}
+export async function textoReserva(env: Env, r: Reserva) {
+  const aj = await leerAjustes(env);
+  const a = (await autos(env)).find((x) => x.id === r.auto_id);
+  return render(aj.plantillaReserva, datosPlantilla(aj, r, a?.modelo ?? ''));
+}
+
+// ---------- calendario ----------
+const pad = (n: number) => String(n).padStart(2, '0');
+function icsFecha(d: Date) {
+  return `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}T${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}00Z`;
+}
+const icsEsc = (s: string) => s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+function plegar(l: string) {
+  const out: string[] = [];
+  while (l.length > 73) { out.push(l.slice(0, 73)); l = ' ' + l.slice(73); }
+  out.push(l);
+  return out.join('\r\n');
+}
+export interface Evento { uid: string; inicio: number; fin: number; titulo: string; lugar?: string; desc?: string; avisoMin?: number }
+export function ics(eventos: Evento[], nombreCal?: string) {
+  const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Evelando//Asistente//ES', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
+  if (nombreCal) L.push(`X-WR-CALNAME:${icsEsc(nombreCal)}`, 'X-WR-TIMEZONE:America/Montevideo', 'REFRESH-INTERVAL;VALUE=DURATION:PT15M');
+  const stamp = icsFecha(new Date());
+  for (const e of eventos) {
+    L.push('BEGIN:VEVENT', `UID:${e.uid}@evelando`, `DTSTAMP:${stamp}`,
+      `DTSTART:${icsFecha(aInstante(e.inicio))}`, `DTEND:${icsFecha(aInstante(e.fin))}`, `SUMMARY:${icsEsc(e.titulo)}`);
+    if (e.lugar) L.push(`LOCATION:${icsEsc(e.lugar)}`);
+    if (e.desc) L.push(`DESCRIPTION:${icsEsc(e.desc)}`);
+    if (e.avisoMin) L.push('BEGIN:VALARM', `TRIGGER:-PT${e.avisoMin}M`, 'ACTION:DISPLAY', `DESCRIPTION:${icsEsc(e.titulo)}`, 'END:VALARM');
+    L.push('END:VEVENT');
+  }
+  L.push('END:VCALENDAR');
+  return L.map(plegar).join('\r\n') + '\r\n';
+}
+
+/** Evento para el cliente: entrega y devolución, con aviso. */
+export async function icsCliente(env: Env, r: Reserva) {
+  const aj = await leerAjustes(env);
+  const lugar = [r.direccion, r.barrio].filter(Boolean).join(', ');
+  const i = parseLocal(r.inicio)!, f = parseLocal(r.fin)!;
+  return ics([
+    { uid: `${r.id}-e`, inicio: i, fin: i + 30 * 60_000, titulo: `Entrega del auto – ${aj.negocio}`, lugar, avisoMin: aj.avisoMin },
+    { uid: `${r.id}-d`, inicio: f, fin: f + 30 * 60_000, titulo: `Devolución del auto – ${aj.negocio}`, lugar, avisoMin: aj.avisoMin },
+  ]);
+}
+
+/** Calendario de la dueña (suscripción desde el iPhone). */
+export async function icsDuena(env: Env) {
+  const aj = await leerAjustes(env);
+  const lista = await autos(env);
+  const rs = (await env.DB.prepare(`SELECT * FROM reservas WHERE estado IN ('pendiente_docs','pendiente_aprobacion','pendiente_sena','confirmada')
+    AND fin >= ?1 ORDER BY inicio`).bind(fmtLocal(ahoraLocal() - 60 * 86_400_000)).all<Reserva>()).results;
+  const ev: Evento[] = [];
+  for (const r of rs) {
+    const a = lista.find((x) => x.id === r.auto_id);
+    const pref = r.estado === 'confirmada' ? '' : r.estado === 'pendiente_sena' ? '💸 ' : '⏳ ';
+    const lugar = [r.direccion, r.barrio].filter(Boolean).join(', ');
+    const desc = `${r.nombre ?? ''} ${r.telefono ?? ''}\n${a?.nombre ?? r.auto_id} · ${r.dias} días · ${money(r.total)}\nEstado: ${r.estado}`;
+    const i = parseLocal(r.inicio)!, f = parseLocal(r.fin)!;
+    ev.push({ uid: `${r.id}-e`, inicio: i, fin: i + 30 * 60_000, titulo: `${pref}🔑 Entregar ${a?.nombre ?? ''} – ${r.nombre ?? ''}`, lugar, desc, avisoMin: aj.avisoMin });
+    ev.push({ uid: `${r.id}-d`, inicio: f, fin: f + 30 * 60_000, titulo: `${pref}↩️ Retirar ${a?.nombre ?? ''} – ${r.nombre ?? ''}`, lugar, desc, avisoMin: aj.avisoMin });
+  }
+  return ics(ev, `${aj.negocio} – Reservas`);
+}
+
+export async function tokenIcs(env: Env, id: string) {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(env.CAL_TOKEN), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const mac = new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(id)));
+  return [...mac.slice(0, 12)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+export const enCopiloto = (env: Env) => !env.WA_TOKEN || env.WA_MODE === 'copiloto';
+export const linkIcs = async (env: Env, id: string) => `${env.PUBLIC_URL}/ics/${id}/${await tokenIcs(env, id)}.ics`;
+export const linkWa = (waId: string | null, texto: string) => (waId ? `https://wa.me/${waId}?text=${encodeURIComponent(texto)}` : null);
+
+/** Guarda un archivo del cliente (foto o PDF) y revisa sus metadatos. */
+export async function guardarDocumento(env: Env, waId: string, bytes: ArrayBuffer, mime: string) {
+  const id = uid('d');
+  const key = `${waId}/${id}`;
+  await env.DOCS.put(key, bytes, { httpMetadata: { contentType: mime } });
+  const alertas = marcasEnArchivo(bytes);
+  await env.DB.prepare(`INSERT INTO documentos (id, wa_id, r2_key, mime, alertas, creado) VALUES (?1, ?2, ?3, ?4, ?5, ?6)`)
+    .bind(id, waId, key, mime, alertas.length ? JSON.stringify(alertas) : null, ahoraTxt()).run();
+  const url = `${env.PUBLIC_URL}/media/${id}/${await tokenIcs(env, id)}`;
+  return { id, url, alertas };
+}
+
+/** Andrés aprueba: el cliente recibe la reserva, los datos para la seña y el evento de calendario. */
+export async function aprobar(env: Env, id: string): Promise<{ ok: boolean; error?: string; texto: string; wa?: string | null }> {
+  const aj = await leerAjustes(env);
+  const r = await reserva(env, id);
+  if (!r) return { ok: false, error: 'No existe', texto: '' };
+  if (r.estado !== 'pendiente_aprobacion') return { ok: false, error: `No se puede aprobar: la reserva está en estado ${r.estado}.`, texto: '' };
+  if (!aj.datosTransferencia.trim()) return { ok: false, error: 'Primero cargá los datos para la transferencia de la seña en Ajustes.', texto: '' };
+  await actualizarReserva(env, id, { estado: 'pendiente_sena', vence: fmtLocal(ahoraLocal() + aj.horasParaSena * 3_600_000) });
+  const link = await linkIcs(env, r.id);
+  let texto = await textoReserva(env, r);
+  if (enCopiloto(env) || !r.wa_id) {
+    texto += `\n\n📅 Agregá la entrega y la devolución a tu calendario: ${link}`;
+    if (r.wa_id) await log(env, r.wa_id, 'sistema', 'Reserva aprobada; texto listo para enviar.');
+    return { ok: true, texto, wa: linkWa(r.wa_id, texto) };
+  }
+  try {
+    await enviarTexto(env, r.wa_id, texto);
+    await enviarDocumento(env, r.wa_id, link, 'Reserva.ics', 'Tocá el archivo para agregar la entrega y la devolución a tu calendario 📅');
+    await log(env, r.wa_id, 'bot', texto);
+    return { ok: true, texto };
+  } catch (e) {
+    await log(env, r.wa_id, 'sistema', `No se pudo enviar: ${(e as Error).message}`);
+    return { ok: false, error: `Quedó aprobada pero no se pudo enviar por WhatsApp (${(e as Error).message}). Copiá el texto y mandáselo vos.`, texto, wa: linkWa(r.wa_id, texto) };
+  }
+}
+
+/** Andrés verificó la transferencia de la seña: la reserva queda confirmada. */
+export async function senaRecibida(env: Env, id: string): Promise<{ ok: boolean; error?: string; texto?: string; wa?: string | null }> {
+  const r = await reserva(env, id);
+  if (!r) return { ok: false, error: 'No existe' };
+  if (r.estado !== 'pendiente_sena') return { ok: false, error: `La reserva está en estado ${r.estado}.` };
+  await actualizarReserva(env, id, { estado: 'confirmada', vence: null });
+  const texto = `¡Recibimos la seña! 🙌 Tu reserva quedó *confirmada*: ${humano(parseLocal(r.inicio)!)} en ${[r.direccion, r.barrio].filter(Boolean).join(', ')}. Te avisamos 15 minutos antes de llegar.`;
+  if (enCopiloto(env) || !r.wa_id) return { ok: true, texto, wa: linkWa(r.wa_id, texto) };
+  try { await enviarTexto(env, r.wa_id, texto); await log(env, r.wa_id, 'bot', texto); return { ok: true }; }
+  catch (e) { return { ok: false, error: `Quedó confirmada pero no se pudo avisar por WhatsApp: ${(e as Error).message}`, texto, wa: linkWa(r.wa_id, texto) }; }
+}
+
+export async function avisarDuena(env: Env, texto: string) {
+  await log(env, 'duena', 'sistema', texto);
+  if (!env.OWNER_WA || enCopiloto(env)) return;
+  try { await enviarTexto(env, env.OWNER_WA, texto); } catch (e) { console.log('aviso a la dueña falló', (e as Error).message); }
+}

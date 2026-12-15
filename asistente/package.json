@@ -1,0 +1,25 @@
+{
+  "name": "evelando-asistente",
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "wrangler dev",
+    "test": "vitest run",
+    "typecheck": "tsc -p .",
+    "db:local": "wrangler d1 execute evelando --local --file schema.sql",
+    "db:remote": "wrangler d1 execute evelando --remote --file schema.sql",
+    "deploy": "wrangler deploy",
+    "e2e": "bash scripts/e2e.sh"
+  },
+  "license": "ISC",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.21.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261214.1",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.173.1"
+  },
+  "private": true,
+  "type": "module"
+}

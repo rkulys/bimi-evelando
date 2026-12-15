@@ -1,0 +1,58 @@
+import type { Ajustes } from './config';
+import { DAY, mmdd } from './fechas';
+
+export function normalizar(s: string | null | undefined): string {
+  return String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
+}
+const en = (lista: string[], barrio: string | null | undefined) => {
+  const b = normalizar(barrio);
+  return !!b && lista.some((x) => normalizar(x) === b);
+};
+
+export function recargoBarrio(aj: Ajustes, barrio: string | null | undefined): number {
+  const b = normalizar(barrio);
+  if (!b) return 0;
+  for (const [k, v] of Object.entries(aj.recargoLejos)) if (normalizar(k) === b) return Number(v) || 0;
+  return 0;
+}
+export const noLlegamos = (aj: Ajustes, barrio: string | null | undefined) => en(aj.barriosNoLlegamos, barrio);
+export const esCerca = (aj: Ajustes, barrio: string | null | undefined) => en(aj.barriosCerca, barrio);
+
+/** Entregas y devoluciones solo de lunes a viernes. Devuelve el problema o null. */
+export function problemaDias(aj: Ajustes, inicio: number, fin: number): string | null {
+  if (!aj.soloDiasHabiles) return null;
+  const finde = (t: number) => [0, 6].includes(new Date(t).getUTCDay());
+  const malos = [finde(inicio) ? 'la entrega' : '', finde(fin) ? 'la devolución' : ''].filter(Boolean);
+  return malos.length ? `No hacemos entregas ni devoluciones sábados ni domingos (cae ${malos.join(' y ')}).` : null;
+}
+
+/** ¿El período incluye alguna fecha especial (24/12, 31/12)? */
+export function incluyeFiesta(aj: Ajustes, inicio: number, fin: number): boolean {
+  for (let t = Math.floor(inicio / DAY) * DAY; t <= fin; t += DAY) if (aj.especiales[mmdd(t)] != null) return true;
+  return false;
+}
+
+export interface Cotizacion {
+  diasReales: number; dias: number; minimo: number;
+  alquiler: number; envio: number; recargo: number; total: number;
+  diasEspeciales: number; envioGratisPosible: boolean;
+}
+
+/** inicio/fin en hora local (ms "UTC ingenuo"). El barrio es el de entrega. */
+export function cotizar(aj: Ajustes, inicio: number, fin: number, barrio?: string | null, modeloId?: string | null): Cotizacion | null {
+  if (!(fin > inicio)) return null;
+  const horas = (fin - inicio) / 3_600_000;
+  const diasReales = Math.max(1, Math.ceil((horas - (aj.toleranciaHoras || 0)) / 24 - 1e-9));
+  const minimo = incluyeFiesta(aj, inicio, fin) ? Math.max(aj.minDias, aj.minDiasFiestas) : aj.minDias;
+  const dias = Math.max(diasReales, minimo || 1);
+  const base = aj.modelos.find((m) => m.id === modeloId)?.precioDia ?? aj.precioDia;
+  let alquiler = 0, diasEspeciales = 0;
+  for (let i = 0; i < dias; i++) {
+    const esp = aj.especiales[mmdd(inicio + i * DAY)];
+    if (esp != null) { alquiler += Number(esp); diasEspeciales++; } else alquiler += base;
+  }
+  const envioGratisPosible = dias >= aj.diasEnvioGratis;
+  const envio = envioGratisPosible && esCerca(aj, barrio) ? 0 : aj.envio;
+  const recargo = recargoBarrio(aj, barrio);
+  return { diasReales, dias, minimo, alquiler, envio, recargo, total: alquiler + envio + recargo, diasEspeciales, envioGratisPosible };
+}
