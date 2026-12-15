@@ -31,7 +31,7 @@ export interface Ajustes {
 }
 
 export const AJUSTES_DEFAULT: Ajustes = {
-  negocio: 'Evelando',
+  negocio: 'Don Andrés Rent a Car',
   nombreHumano: 'Andrés',
   botActivo: true,
   modelos: [
