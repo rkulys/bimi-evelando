@@ -17,6 +17,8 @@ export interface Ajustes {
   barriosNoLlegamos: string[];
   soloDiasHabiles: boolean;             // entregas y devoluciones solo de lunes a viernes
   toleranciaHoras: number;
+  horaDevolucion: string;               // hora habitual de retiro del auto ("08:00")
+  horaDevolucionMax: string;            // lo más tarde que se puede retirar ("09:00")
   sena: number;
   horasParaSena: number;                // desde que se envía la reserva: el auto queda bloqueado este tiempo esperando la seña
   extraJovenPorDia: number;             // extra por día cobrado si es menor de edadSinExtra o tiene menos de antiguedadSinExtra
@@ -56,6 +58,8 @@ export const AJUSTES_DEFAULT: Ajustes = {
   barriosNoLlegamos: [],
   soloDiasHabiles: true,
   toleranciaHoras: 3,
+  horaDevolucion: '08:00',
+  horaDevolucionMax: '09:00',
   sena: 2000,
   horasParaSena: 2,
   extraJovenPorDia: 1000,
