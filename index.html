@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Evelando Reservas</title>
+  <meta name="theme-color" content="#111111">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Reservas">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top">
+    <img src="branded-logo.svg" alt="Evelando" class="logo">
+    <span class="top-title" id="top-title">Cotizar</span>
+  </header>
+
+  <main id="main"></main>
+
+  <nav class="tabs">
+    <button data-tab="cotizar" class="active"><span class="ic">💲</span>Cotizar</button>
+    <button data-tab="agenda"><span class="ic">📋</span>Reservas</button>
+    <button data-tab="dispo"><span class="ic">📅</span>Disponibilidad</button>
+    <button data-tab="ajustes"><span class="ic">⚙️</span>Ajustes</button>
+  </nav>
+
+  <div id="sheet" class="sheet hidden">
+    <div class="sheet-backdrop"></div>
+    <div class="sheet-panel">
+      <div class="sheet-head">
+        <button class="link" id="sheet-close">Cerrar</button>
+        <strong id="sheet-title"></strong>
+        <span style="width:60px"></span>
+      </div>
+      <div class="sheet-body" id="sheet-body"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
