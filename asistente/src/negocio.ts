@@ -80,7 +80,9 @@ export function datosPlantilla(aj: Ajustes, r: Reserva, modeloId: string, lib: R
     desde: humano(ini), hasta: humano(fin), fechas: `${fechaCorta(ini)} a ${fechaCorta(fin)}`,
     direccion: r.direccion ?? '', barrio: r.barrio ?? '', dias: String(r.dias), total: money(r.total), notas: r.notas ?? '',
     sena: money(aj.sena), resto: money(r.total - aj.sena), horasSena: String(aj.horasParaSena),
-    cedula: cedulaLinda(lib.cedula), libreta, nacimiento: fechaDoc(lib.fecha_nacimiento),
+    cedula: cedulaLinda(lib.cedula), documento: cedulaLinda(lib.cedula), libreta, nacimiento: fechaDoc(lib.fecha_nacimiento),
+    categoria: lib.categoria ?? '', vencimiento: fechaDoc(lib.vencimiento),
+    departamento: (extranjera ? lib.pais : lib.departamento) ?? '',
   };
 }
 /** Reemplaza {campos}. Una línea con campos que quedan todos vacíos se saca (ej. falta leer la libreta). */
