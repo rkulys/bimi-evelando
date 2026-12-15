@@ -1,6 +1,6 @@
 import { money, type Ajustes } from './config';
 import {
-  actualizarReserva, ahoraTxt, autos, disponibilidad, insertarReserva, leerAjustes, log, ocupadas, reserva, uid,
+  actualizarReserva, ahoraTxt, autos, disponibilidad, documentosDe, insertarReserva, leerAjustes, log, ocupadas, reserva, uid,
   type Env, type Reserva,
 } from './db';
 import { aInstante, ahoraLocal, fmtLocal, humano, parseLocal } from './fechas';
@@ -54,21 +54,49 @@ export async function crearReserva(env: Env, n: NuevaReserva): Promise<{ ok: tru
   return { ok: true, reserva: r };
 }
 
-export function datosPlantilla(aj: Ajustes, r: Reserva, modeloId: string) {
+const DIA_CORTO = ['D.', 'L.', 'Ma.', 'Mi.', 'J.', 'Vie.', 'S.'];
+/** "Vie.18/12/26 12:30" o "L.21/12/26 9h", como escribe Andrés. */
+export function fechaCorta(t: number): string {
+  const d = new Date(t);
+  const hora = d.getUTCMinutes() ? `${d.getUTCHours()}:${String(d.getUTCMinutes()).padStart(2, '0')}` : `${d.getUTCHours()}h`;
+  return `${DIA_CORTO[d.getUTCDay()]}${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${String(d.getUTCFullYear()).slice(2)} ${hora}`;
+}
+/** "AAAA-MM-DD" → "dd/mm/aa". */
+const fechaDoc = (s?: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s ?? ''); return m ? `${m[3]}/${m[2]}/${m[1].slice(2)}` : (s ?? ''); };
+/** Cédula uruguaya con puntos y guion (1.930.170-6); cualquier otro documento queda como está. */
+export function cedulaLinda(ci?: string): string {
+  const d = String(ci ?? '').replace(/\D/g, '');
+  if (!/^\d{7,8}$/.test(d) || /[a-z]/i.test(String(ci))) return String(ci ?? '');
+  const cuerpo = d.slice(0, -1).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return `${cuerpo}-${d.slice(-1)}`;
+}
+
+export function datosPlantilla(aj: Ajustes, r: Reserva, modeloId: string, lib: Record<string, string> = {}) {
+  const ini = parseLocal(r.inicio)!, fin = parseLocal(r.fin)!;
+  const extranjera = lib.pais && !/^(uruguay|uy)$/i.test(lib.pais.trim());
+  const libreta = [extranjera ? lib.pais : lib.departamento, lib.categoria, fechaDoc(lib.vencimiento)].filter(Boolean).join(' ');
   return {
     nombre: r.nombre ?? '', telefono: r.telefono ?? '', modelo: nombreModelo(aj, modeloId),
-    desde: humano(parseLocal(r.inicio)!), hasta: humano(parseLocal(r.fin)!),
+    desde: humano(ini), hasta: humano(fin), fechas: `${fechaCorta(ini)} a ${fechaCorta(fin)}`,
     direccion: r.direccion ?? '', barrio: r.barrio ?? '', dias: String(r.dias), total: money(r.total), notas: r.notas ?? '',
     sena: money(aj.sena), resto: money(r.total - aj.sena), horasSena: String(aj.horasParaSena),
+    cedula: cedulaLinda(lib.cedula), libreta, nacimiento: fechaDoc(lib.fecha_nacimiento),
   };
 }
+/** Reemplaza {campos}. Una línea con campos que quedan todos vacíos se saca (ej. falta leer la libreta). */
 export function render(tpl: string, d: Record<string, string>) {
-  return tpl.replace(/\{(\w+)\}/g, (m, k) => (k in d ? d[k] : m));
+  return tpl.split('\n').flatMap((linea) => {
+    const campos = [...linea.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).filter((k) => k in d);
+    if (campos.length && campos.every((k) => !d[k])) return [];
+    return [linea.replace(/\{(\w+)\}/g, (m, k) => (k in d ? d[k] : m))];
+  }).join('\n');
 }
 export async function textoReserva(env: Env, r: Reserva) {
   const aj = await leerAjustes(env);
   const a = (await autos(env)).find((x) => x.id === r.auto_id);
-  return render(aj.plantillaReserva, datosPlantilla(aj, r, a?.modelo ?? ''));
+  const lib: Record<string, string> = {};
+  for (const d of await documentosDe(env, '', r.id)) if (d.tipo?.startsWith('libreta') && d.datos) Object.assign(lib, JSON.parse(d.datos));
+  return render(aj.plantillaReserva, datosPlantilla(aj, r, a?.modelo ?? '', lib));
 }
 
 // ---------- calendario ----------

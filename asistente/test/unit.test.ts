@@ -96,3 +96,27 @@ describe('calendario', () => {
     expect(t).toContain('TRIGGER:-PT15M');
   });
 });
+
+import { AJUSTES_DEFAULT as DEFAULTS } from '../src/config';
+import { cedulaLinda, datosPlantilla, fechaCorta, render } from '../src/negocio';
+describe('texto de la reserva', () => {
+  it('sale con el formato de Andrés y los datos de la libreta', () => {
+    const r = { id: 'r1', auto_id: 'sedan09', nombre: 'Joanna Gaba', direccion: 'General Antonio Diaz 4476', barrio: 'Cordón',
+      inicio: '2026-12-18T12:30', fin: '2026-12-21T09:00', dias: 3, total: 9500 } as any;
+    const t = render(DEFAULTS.plantillaReserva, datosPlantilla(DEFAULTS, r, 'joy-sedan',
+      { cedula: '19301706', departamento: 'Canelones', categoria: 'A', vencimiento: '2032-11-10', fecha_nacimiento: '1976-12-15' }));
+    expect(t).toContain('Vie.18/12/26 12:30 a L.21/12/26 9h');
+    expect(t).toContain('Chevrolet Joy Sedán $9.500 (al llegar)');
+    expect(t).toContain('1.930.170-6\nCanelones A 10/11/32\nFechaNac.: 15/12/76');
+    expect(t).toContain('seña de *$2.000*');
+  });
+  it('libreta extranjera y datos que faltan', () => {
+    expect(cedulaLinda('12718170-K')).toBe('12718170-K');
+    expect(fechaCorta(Date.UTC(2026, 11, 15, 21, 0))).toBe('Ma.15/12/26 21h');
+    const r = { nombre: 'X', direccion: 'Y', inicio: '2026-12-15T21:00', fin: '2026-12-18T09:00', dias: 3, total: 9500 } as any;
+    const t = render(DEFAULTS.plantillaReserva, datosPlantilla(DEFAULTS, r, 'alto', { pais: 'España', categoria: 'B', vencimiento: '2028-10-21' }));
+    expect(t).toContain('España B 21/10/28');
+    expect(t).not.toContain('FechaNac.');
+    expect(t).not.toMatch(/\{\w+\}/);
+  });
+});
