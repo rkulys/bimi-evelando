@@ -74,7 +74,7 @@ export default {
       try { return await api(req, env, url, ctx); }
       catch (e) { return json({ error: (e as Error).message }, 500); }
     }
-    return new Response('Evelando asistente', { status: 404 });
+    return new Response('Don Andrés Rent a Car', { status: 404 });
   },
 
   async scheduled(ev: ScheduledController, env: Env) {

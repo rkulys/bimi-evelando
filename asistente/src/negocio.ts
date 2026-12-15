@@ -85,11 +85,11 @@ function plegar(l: string) {
 }
 export interface Evento { uid: string; inicio: number; fin: number; titulo: string; lugar?: string; desc?: string; avisoMin?: number }
 export function ics(eventos: Evento[], nombreCal?: string) {
-  const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Evelando//Asistente//ES', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
+  const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Don Andres Rent a Car//Panel//ES', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
   if (nombreCal) L.push(`X-WR-CALNAME:${icsEsc(nombreCal)}`, 'X-WR-TIMEZONE:America/Montevideo', 'REFRESH-INTERVAL;VALUE=DURATION:PT15M');
   const stamp = icsFecha(new Date());
   for (const e of eventos) {
-    L.push('BEGIN:VEVENT', `UID:${e.uid}@evelando`, `DTSTAMP:${stamp}`,
+    L.push('BEGIN:VEVENT', `UID:${e.uid}@donandresrentacar`, `DTSTAMP:${stamp}`,
       `DTSTART:${icsFecha(aInstante(e.inicio))}`, `DTEND:${icsFecha(aInstante(e.fin))}`, `SUMMARY:${icsEsc(e.titulo)}`);
     if (e.lugar) L.push(`LOCATION:${icsEsc(e.lugar)}`);
     if (e.desc) L.push(`DESCRIPTION:${icsEsc(e.desc)}`);
