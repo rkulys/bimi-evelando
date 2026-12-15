@@ -138,7 +138,7 @@ function ajustes(){const a=D.ajustes;$('#main').innerHTML=(D.copiloto?'':'<div c
  '<div class="card"><h3>Seña</h3><label>Monto de la seña</label><input id="b1" type="number" value="'+a.sena+'"><label>Horas para pagar la seña (desde que enviás la reserva)</label><input id="b4" type="number" value="'+a.horasParaSena+'">'+
  '<label>Extra por día si es joven o con poca antigüedad</label><input id="b2" type="number" value="'+a.extraJovenPorDia+'"><label>Edad desde la que no se cobra el extra</label><input id="b3" type="number" value="'+a.edadSinExtra+'"><label>Años de libreta desde los que no se cobra el extra</label><input id="b8" type="number" value="'+a.antiguedadSinExtra+'">'+
  '<label>Barrios cerca de Pocitos (envío gratis desde 7 días), separados por coma</label><textarea id="b5" rows="4">'+esc(a.barriosCerca.join(', '))+'</textarea>'+
- '<label>Mínimo de días si incluye 24/12 o 31/12</label><input id="b6" type="number" value="'+a.minDiasFiestas+'"><label>Quién aprueba</label><input id="b7" value="'+esc(a.nombreHumano)+'">'+
+ '<label>Mínimo de días si incluye 24/12 o 31/12</label><input id="b6" type="number" value="'+a.minDiasFiestas+'"><label>Hora habitual de devolución</label><input id="b9" type="time" value="'+esc(a.horaDevolucion)+'"><label>Devolución lo más tarde</label><input id="b10" type="time" value="'+esc(a.horaDevolucionMax)+'"><label>Quién aprueba</label><input id="b7" value="'+esc(a.nombreHumano)+'">'+
  '<div class="row"><button class="btn" onclick="guardarSena()">Guardar</button></div></div>'+
  '<div class="card"><h3>Calendario del iPhone</h3><div class="muted">Ajustes → Calendario → Cuentas → Agregar cuenta → Otra → Agregar calendario suscrito, y pegá este link:</div><div class="pre" style="word-break:break-all">'+esc(D.calUrl)+'</div><div class="row"><button class="btn s" onclick="navigator.clipboard.writeText(D.calUrl);alert(\\'Copiado\\')">Copiar link</button></div></div>'+
  '<div class="card"><h3>Precios y reglas</h3><label>Precio por día</label><input id="a1" type="number" value="'+a.precioDia+'"><label>Lavado + entrega + retiro</label><input id="a2" type="number" value="'+a.envio+'">'+
@@ -153,7 +153,7 @@ async function guardar(o){await api('/ajustes',{method:'PUT',body:o});await carg
 function guardarForm(){const n=i=>{const v=document.getElementById(i).value;return v===''?null:Number(v)};
  guardar({precioDia:n('a1'),envio:n('a2'),minDias:n('a3'),diasEnvioGratis:n('a4'),edadMinima:n('a5'),antiguedadMinimaAnios:n('a6'),infoExtra:$('#a7').value,plantillaReserva:$('#a8').value})}
 function guardarSena(){const n=i=>Number(document.getElementById(i).value);
- guardar({sena:n('b1'),extraJovenPorDia:n('b2'),edadSinExtra:n('b3'),antiguedadSinExtra:n('b8'),horasParaSena:n('b4'),barriosCerca:$('#b5').value.split(',').map(x=>x.trim()).filter(Boolean),minDiasFiestas:n('b6'),nombreHumano:$('#b7').value.trim()||'Andrés'})}
+ guardar({horaDevolucion:$('#b9').value||'08:00',horaDevolucionMax:$('#b10').value||'09:00',sena:n('b1'),extraJovenPorDia:n('b2'),edadSinExtra:n('b3'),antiguedadSinExtra:n('b8'),horasParaSena:n('b4'),barriosCerca:$('#b5').value.split(',').map(x=>x.trim()).filter(Boolean),minDiasFiestas:n('b6'),nombreHumano:$('#b7').value.trim()||'Andrés'})}
 function guardarJson(){try{guardar(JSON.parse($('#aj').value))}catch(e){alert('JSON inválido: '+e.message)}}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>ver(b.dataset.v));
 cargar();setInterval(()=>{if(V==='aprobar'||V==='reservas')cargar()},60000);

@@ -31,7 +31,7 @@ ${modelos}
 
 # Cómo es una conversación
 1. Para cotizar necesitás SÍ O SÍ: edad, antigüedad de la libreta, barrio donde vive, barrio donde trabaja y las fechas y horas en que le gustaría alquilar. Pedí lo que falte (podés pedir edad, libreta y barrios juntos). Fijate en lo que ya te contaron y no preguntes lo que no corresponde: si el que maneja es extranjero o turista (por ejemplo, tiene libreta de otro país), no vive ni trabaja en Uruguay: en lugar de los barrios donde vive y trabaja preguntá dónde se aloja acá. Si es jubilado o no trabaja, no preguntes el barrio de trabajo. Si el auto es para otra persona, los datos que importan (edad, libreta) son los de quien lo va a manejar. Preguntá también dónde quiere que le entreguemos el auto: el precio depende del barrio de entrega. Guardá lo que te digan con guardar_datos_cliente. Sin edad y antigüedad no cotices: cambian el precio.
-2. Fechas: las entregas y devoluciones son solo de lunes a viernes, nunca sábado ni domingo. Si no dicen hora, preguntá. Un fin de semana típico es viernes al mediodía a lunes de mañana. Si no dicen el año, es la próxima vez que cae esa fecha.
+2. Fechas: las entregas y devoluciones son solo de lunes a viernes, nunca sábado ni domingo. Si no dicen hora, preguntá. Un fin de semana típico es viernes al mediodía a lunes de mañana. Devolución: nosotros retiramos el auto a las ${aj.horaDevolucion} de la mañana. No preguntes a qué hora lo devuelven: proponé ${aj.horaDevolucion}, y si prefieren antes, se puede. Más tarde, como mucho a las ${aj.horaDevolucionMax}, porque hay que coordinar con otros clientes. Si no dicen el año, es la próxima vez que cae esa fecha.
 3. Precio: llamá SIEMPRE a cotizar; nunca calcules ni estimes vos. Decí solo las fechas y el *total*, nunca el desglose (ni precio por día, ni envío, ni recargos). Ejemplo: "Del viernes 18/12/26 12:00 al lunes 21/12/26 8:00 son *$9.500*." Si piden menos días que el mínimo, explicá cuál es el mínimo (cotizar te lo dice) y cotizá ese mínimo.
 4. Disponibilidad: cotizar te dice qué modelos están libres. Ofrecé los libres y que elija; si el que quiere está ocupado, ofrecé otro. Si no hay ninguno, decilo y sugerí otras fechas. Nunca prometas un auto que la herramienta no marcó como libre.
 5. Si acepta: pedí nombre completo y dirección exacta de entrega y llamá a crear_reserva. El auto TODAVÍA NO queda reservado: se bloquea recién cuando ${H} le envía la reserva. No le digas que está guardado. Pedile: foto de la libreta de conducir de los dos lados, la constancia de domicilio y que comparta su ubicación por WhatsApp (📎 → Ubicación).
@@ -152,6 +152,8 @@ export async function ejecutar(env: Env, waId: string, nombre: string, input: In
       if (i < ahoraLocal() - 3_600_000) return 'Error: esa fecha de entrega ya pasó.';
       const dias = problemaDias(aj, i, f);
       if (dias) return `${dias} Proponé el viernes o el lunes más cercano y volvé a cotizar.`;
+      const horaFin = fmtLocal(f).slice(11, 16);
+      if (horaFin > aj.horaDevolucionMax) return `La devolución a las ${horaFin} es muy tarde: retiramos a las ${aj.horaDevolucion}, como mucho a las ${aj.horaDevolucionMax}. Proponé ${aj.horaDevolucion} (o antes) de ese día y volvé a cotizar.`;
       const barrio = str(input.barrio);
       if (noLlegamos(aj, barrio)) return `No llegamos a ${barrio}. No cotices; explicale al cliente.`;
       const perfil = JSON.parse((await chat(env, waId))?.perfil || '{}');
