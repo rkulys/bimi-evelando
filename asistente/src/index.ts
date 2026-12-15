@@ -140,7 +140,7 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
 
   if ((m = /^\/reservas\/([\w-]+)\/(aprobar|rechazar|cancelar|texto|sena)$/.exec(p)) && req.method === 'POST') {
     const [, id, accion] = m;
-    if (accion === 'aprobar') return json(await aprobar(env, id));
+    if (accion === 'aprobar') return json(await aprobar(env, id, url.searchParams.get('igual') === '1'));
     if (accion === 'sena') return json(await senaRecibida(env, id));
     const r = await reserva(env, id);
     if (!r) return json({ error: 'No existe' }, 404);
