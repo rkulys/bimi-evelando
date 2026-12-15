@@ -3,27 +3,35 @@ export interface Modelo { id: string; nombre: string; precioDia?: number | null 
 
 export interface Ajustes {
   negocio: string;
+  nombreHumano: string;                 // quien aprueba las reservas
   botActivo: boolean;
   modelos: Modelo[];
   precioDia: number;
-  especiales: Record<string, number>; // "MM-DD" → precio de ese día
-  envio: number;                      // lavado + entrega + retiro
+  especiales: Record<string, number>;   // "MM-DD" → precio de ese día
   minDias: number;
-  diasEnvioGratis: number;
-  toleranciaHoras: number;
-  recargoLejos: Record<string, number>; // barrio → recargo
+  minDiasFiestas: number;               // mínimo si el alquiler incluye una fecha especial (24/12, 31/12)
+  envio: number;                        // costo fijo: lavado + entrega + retiro
+  diasEnvioGratis: number;              // desde cuántos días el envío es gratis (solo barrios cerca)
+  barriosCerca: string[];               // cerca de Pocitos: envío gratis desde diasEnvioGratis
+  recargoLejos: Record<string, number>; // barrio alejado → recargo (siempre se cobra)
   barriosNoLlegamos: string[];
+  soloDiasHabiles: boolean;             // entregas y devoluciones solo de lunes a viernes
+  toleranciaHoras: number;
+  sena: number;
+  datosTransferencia: string;
+  horasParaDocumentos: number;          // cuánto se guarda el auto esperando documentos y ubicación
+  horasParaSena: number;                // plazo para transferir la seña después de aprobada
   edadMinima: number | null;
   antiguedadMinimaAnios: number | null;
-  horasParaDocumentos: number;
   pausaHorasSiIntervengo: number;
   avisoMin: number;
-  infoExtra: string;                  // lo que el asistente debe saber (seña, combustible, horarios…)
+  infoExtra: string;
   plantillaReserva: string;
 }
 
 export const AJUSTES_DEFAULT: Ajustes = {
   negocio: 'Evelando',
+  nombreHumano: 'Andrés',
   botActivo: true,
   modelos: [
     { id: 'joy-sedan', nombre: 'Chevrolet Joy Sedán' },
@@ -32,22 +40,31 @@ export const AJUSTES_DEFAULT: Ajustes = {
   ],
   precioDia: 2500,
   especiales: { '12-24': 3000, '12-31': 3000 },
-  envio: 2000,
   minDias: 3,
+  minDiasFiestas: 5,
+  envio: 2000,
   diasEnvioGratis: 7,
-  toleranciaHoras: 3,
+  barriosCerca: [
+    'Pocitos', 'Pocitos Nuevo', 'Punta Carretas', 'Parque Rodó', 'Cordón', 'Tres Cruces', 'Parque Batlle',
+    'Villa Dolores', 'Buceo', 'La Blanqueada', 'Malvín', 'Palermo', 'Centro', 'Barrio Sur', 'Larrañaga',
+  ],
   recargoLejos: {
     'Casabó': 1000, 'Santiago Vázquez': 1000, 'Paso de la Arena': 1000, 'Colón': 1000,
     'Lezica': 1000, 'Manga': 1000, 'Punta de Rieles': 1000, 'Bañados de Carrasco': 1000,
   },
   barriosNoLlegamos: [],
+  soloDiasHabiles: true,
+  toleranciaHoras: 3,
+  sena: 2000,
+  datosTransferencia: '',
+  horasParaDocumentos: 2,
+  horasParaSena: 2,
   edadMinima: null,
   antiguedadMinimaAnios: null,
-  horasParaDocumentos: 24,
   pausaHorasSiIntervengo: 12,
   avisoMin: 15,
-  infoExtra: 'Entregamos y retiramos el auto en el domicilio del cliente en Montevideo. El precio incluye lavado, entrega y retiro.',
-  plantillaReserva: `✅ *RESERVA CONFIRMADA*
+  infoExtra: 'Entregamos y retiramos el auto en el domicilio del cliente en Montevideo. El precio incluye lavado, entrega y retiro. Se reserva con una seña por transferencia; el resto se paga en efectivo o transferencia cuando llevamos el auto.',
+  plantillaReserva: `✅ *RESERVA APROBADA*
 
 👤 Cliente: {nombre}
 🚗 Auto: {modelo}
@@ -59,6 +76,10 @@ export const AJUSTES_DEFAULT: Ajustes = {
 🗓️ Días: {dias}
 💰 Total: {total}
 
+Para confirmarla transferí la seña de *{sena}* a:
+{datosTransferencia}
+
+Mandanos el comprobante por acá. El resto ({resto}) lo pagás cuando te llevamos el auto.
 Te avisamos 15 minutos antes de llegar. ¡Gracias por elegirnos!`,
 };
 

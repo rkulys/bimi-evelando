@@ -4,7 +4,8 @@ import {
   type Env, type Reserva,
 } from './db';
 import { aInstante, ahoraLocal, fmtLocal, humano, parseLocal } from './fechas';
-import { cotizar, recargoBarrio } from './precio';
+import { cotizar, problemaDias } from './precio';
+import { marcasEnArchivo } from './validar';
 import { enviarDocumento, enviarTexto } from './whatsapp';
 
 export const TIPOS_DOC = ['libreta_frente', 'libreta_dorso', 'constancia_domicilio'] as const;
@@ -25,6 +26,8 @@ export async function crearReserva(env: Env, n: NuevaReserva): Promise<{ ok: tru
   const aj = await leerAjustes(env);
   const i = parseLocal(n.desde), f = parseLocal(n.hasta);
   if (i == null || f == null || f <= i) return { ok: false, error: 'Fechas inválidas.' };
+  const dias = problemaDias(aj, i, f);
+  if (dias && n.origen !== 'manual') return { ok: false, error: dias };
   const ini = fmtLocal(i), fin = fmtLocal(f);
   let autoId = n.autoId ?? null;
   if (!autoId) {
@@ -37,13 +40,12 @@ export async function crearReserva(env: Env, n: NuevaReserva): Promise<{ ok: tru
     return { ok: false, error: 'Ese auto ya está ocupado en esas fechas.' };
   }
   const auto = (await autos(env)).find((a) => a.id === autoId);
-  const rec = recargoBarrio(aj, n.barrio);
-  const c = cotizar(aj, i, f, rec, auto?.modelo ?? n.modelo)!;
+  const c = cotizar(aj, i, f, n.barrio, auto?.modelo ?? n.modelo)!;
   const ahora = ahoraTxt();
   const r: Reserva = {
     id: uid('r'), auto_id: autoId, wa_id: n.waId, nombre: n.nombre, telefono: n.telefono ?? n.waId,
     edad: n.edad ?? null, antiguedad: n.antiguedad ?? null, direccion: n.direccion, barrio: n.barrio,
-    inicio: ini, fin, dias: c.dias, total: n.total ?? c.total, recargo: rec,
+    inicio: ini, fin, dias: c.dias, total: n.total ?? c.total, recargo: c.recargo, ubicacion: null,
     estado: n.estado ?? 'pendiente_docs', notas: n.notas ?? '',
     vence: (n.estado ?? 'pendiente_docs') === 'pendiente_docs' ? fmtLocal(ahoraLocal() + aj.horasParaDocumentos * 3_600_000) : null,
     origen: n.origen ?? 'bot', creado: ahora, actualizado: ahora,
@@ -57,6 +59,7 @@ export function datosPlantilla(aj: Ajustes, r: Reserva, modeloId: string) {
     nombre: r.nombre ?? '', telefono: r.telefono ?? '', modelo: nombreModelo(aj, modeloId),
     desde: humano(parseLocal(r.inicio)!), hasta: humano(parseLocal(r.fin)!),
     direccion: r.direccion ?? '', barrio: r.barrio ?? '', dias: String(r.dias), total: money(r.total), notas: r.notas ?? '',
+    sena: money(aj.sena), resto: money(r.total - aj.sena), datosTransferencia: aj.datosTransferencia.trim(),
   };
 }
 export function render(tpl: string, d: Record<string, string>) {
@@ -112,12 +115,12 @@ export async function icsCliente(env: Env, r: Reserva) {
 export async function icsDuena(env: Env) {
   const aj = await leerAjustes(env);
   const lista = await autos(env);
-  const rs = (await env.DB.prepare(`SELECT * FROM reservas WHERE estado IN ('pendiente_docs','pendiente_aprobacion','confirmada')
+  const rs = (await env.DB.prepare(`SELECT * FROM reservas WHERE estado IN ('pendiente_docs','pendiente_aprobacion','pendiente_sena','confirmada')
     AND fin >= ?1 ORDER BY inicio`).bind(fmtLocal(ahoraLocal() - 60 * 86_400_000)).all<Reserva>()).results;
   const ev: Evento[] = [];
   for (const r of rs) {
     const a = lista.find((x) => x.id === r.auto_id);
-    const pref = r.estado === 'confirmada' ? '' : '⏳ ';
+    const pref = r.estado === 'confirmada' ? '' : r.estado === 'pendiente_sena' ? '💸 ' : '⏳ ';
     const lugar = [r.direccion, r.barrio].filter(Boolean).join(', ');
     const desc = `${r.nombre ?? ''} ${r.telefono ?? ''}\n${a?.nombre ?? r.auto_id} · ${r.dias} días · ${money(r.total)}\nEstado: ${r.estado}`;
     const i = parseLocal(r.inicio)!, f = parseLocal(r.fin)!;
@@ -133,27 +136,62 @@ export async function tokenIcs(env: Env, id: string) {
   return [...mac.slice(0, 12)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-/** La dueña aprueba: queda confirmada y se le manda al cliente la reserva + el evento. */
-export async function aprobar(env: Env, id: string): Promise<{ ok: boolean; error?: string; texto: string }> {
+export const enCopiloto = (env: Env) => !env.WA_TOKEN || env.WA_MODE === 'copiloto';
+export const linkIcs = async (env: Env, id: string) => `${env.PUBLIC_URL}/ics/${id}/${await tokenIcs(env, id)}.ics`;
+export const linkWa = (waId: string | null, texto: string) => (waId ? `https://wa.me/${waId}?text=${encodeURIComponent(texto)}` : null);
+
+/** Guarda un archivo del cliente (foto o PDF) y revisa sus metadatos. */
+export async function guardarDocumento(env: Env, waId: string, bytes: ArrayBuffer, mime: string) {
+  const id = uid('d');
+  const key = `${waId}/${id}`;
+  await env.DOCS.put(key, bytes, { httpMetadata: { contentType: mime } });
+  const alertas = marcasEnArchivo(bytes);
+  await env.DB.prepare(`INSERT INTO documentos (id, wa_id, r2_key, mime, alertas, creado) VALUES (?1, ?2, ?3, ?4, ?5, ?6)`)
+    .bind(id, waId, key, mime, alertas.length ? JSON.stringify(alertas) : null, ahoraTxt()).run();
+  const url = `${env.PUBLIC_URL}/media/${id}/${await tokenIcs(env, id)}`;
+  return { id, url, alertas };
+}
+
+/** Andrés aprueba: el cliente recibe la reserva, los datos para la seña y el evento de calendario. */
+export async function aprobar(env: Env, id: string): Promise<{ ok: boolean; error?: string; texto: string; wa?: string | null }> {
+  const aj = await leerAjustes(env);
   const r = await reserva(env, id);
   if (!r) return { ok: false, error: 'No existe', texto: '' };
-  await actualizarReserva(env, id, { estado: 'confirmada', vence: null });
-  const texto = await textoReserva(env, { ...r, estado: 'confirmada' });
-  if (!r.wa_id) return { ok: true, texto };
+  if (r.estado !== 'pendiente_aprobacion') return { ok: false, error: `No se puede aprobar: la reserva está en estado ${r.estado}.`, texto: '' };
+  if (!aj.datosTransferencia.trim()) return { ok: false, error: 'Primero cargá los datos para la transferencia de la seña en Ajustes.', texto: '' };
+  await actualizarReserva(env, id, { estado: 'pendiente_sena', vence: fmtLocal(ahoraLocal() + aj.horasParaSena * 3_600_000) });
+  const link = await linkIcs(env, r.id);
+  let texto = await textoReserva(env, r);
+  if (enCopiloto(env) || !r.wa_id) {
+    texto += `\n\n📅 Agregá la entrega y la devolución a tu calendario: ${link}`;
+    if (r.wa_id) await log(env, r.wa_id, 'sistema', 'Reserva aprobada; texto listo para enviar.');
+    return { ok: true, texto, wa: linkWa(r.wa_id, texto) };
+  }
   try {
     await enviarTexto(env, r.wa_id, texto);
-    const link = `${env.PUBLIC_URL}/ics/${r.id}/${await tokenIcs(env, r.id)}.ics`;
     await enviarDocumento(env, r.wa_id, link, 'Reserva.ics', 'Tocá el archivo para agregar la entrega y la devolución a tu calendario 📅');
     await log(env, r.wa_id, 'bot', texto);
     return { ok: true, texto };
   } catch (e) {
-    await log(env, r.wa_id, 'sistema', `No se pudo enviar la confirmación: ${(e as Error).message}`);
-    return { ok: false, error: `Quedó confirmada pero no se pudo enviar por WhatsApp (${(e as Error).message}). Copiá el texto y mandáselo vos.`, texto };
+    await log(env, r.wa_id, 'sistema', `No se pudo enviar: ${(e as Error).message}`);
+    return { ok: false, error: `Quedó aprobada pero no se pudo enviar por WhatsApp (${(e as Error).message}). Copiá el texto y mandáselo vos.`, texto, wa: linkWa(r.wa_id, texto) };
   }
+}
+
+/** Andrés verificó la transferencia de la seña: la reserva queda confirmada. */
+export async function senaRecibida(env: Env, id: string): Promise<{ ok: boolean; error?: string; texto?: string; wa?: string | null }> {
+  const r = await reserva(env, id);
+  if (!r) return { ok: false, error: 'No existe' };
+  if (r.estado !== 'pendiente_sena') return { ok: false, error: `La reserva está en estado ${r.estado}.` };
+  await actualizarReserva(env, id, { estado: 'confirmada', vence: null });
+  const texto = `¡Recibimos la seña! 🙌 Tu reserva quedó *confirmada*: ${humano(parseLocal(r.inicio)!)} en ${[r.direccion, r.barrio].filter(Boolean).join(', ')}. Te avisamos 15 minutos antes de llegar.`;
+  if (enCopiloto(env) || !r.wa_id) return { ok: true, texto, wa: linkWa(r.wa_id, texto) };
+  try { await enviarTexto(env, r.wa_id, texto); await log(env, r.wa_id, 'bot', texto); return { ok: true }; }
+  catch (e) { return { ok: false, error: `Quedó confirmada pero no se pudo avisar por WhatsApp: ${(e as Error).message}`, texto, wa: linkWa(r.wa_id, texto) }; }
 }
 
 export async function avisarDuena(env: Env, texto: string) {
   await log(env, 'duena', 'sistema', texto);
-  if (!env.OWNER_WA) return;
+  if (!env.OWNER_WA || enCopiloto(env)) return;
   try { await enviarTexto(env, env.OWNER_WA, texto); } catch (e) { console.log('aviso a la dueña falló', (e as Error).message); }
 }

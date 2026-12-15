@@ -9,11 +9,12 @@ export interface Env {
   ANTHROPIC_BASE_URL?: string;
   MODEL: string;
   WA_PROVIDER: string;
+  WA_MODE?: string;
   WA_API_BASE?: string;
   GRAPH_VERSION: string;
-  WA_TOKEN: string;
-  WA_PHONE_NUMBER_ID: string;
-  WA_VERIFY_TOKEN: string;
+  WA_TOKEN?: string;
+  WA_PHONE_NUMBER_ID?: string;
+  WA_VERIFY_TOKEN?: string;
   WA_APP_SECRET?: string;
   PANEL_TOKEN: string;
   CAL_TOKEN: string;
@@ -26,16 +27,17 @@ export interface Auto { id: string; modelo: string; nombre: string; matricula: s
 export interface Reserva {
   id: string; auto_id: string; wa_id: string | null; nombre: string | null; telefono: string | null;
   edad: number | null; antiguedad: number | null; direccion: string | null; barrio: string | null;
-  inicio: string; fin: string; dias: number; total: number; recargo: number;
-  estado: 'pendiente_docs' | 'pendiente_aprobacion' | 'confirmada' | 'cancelada' | 'rechazada';
+  inicio: string; fin: string; dias: number; total: number; recargo: number; ubicacion: string | null;
+  estado: 'pendiente_docs' | 'pendiente_aprobacion' | 'pendiente_sena' | 'confirmada' | 'cancelada' | 'rechazada';
   notas: string; vence: string | null; origen: string; creado: string; actualizado: string;
 }
 export interface Documento {
   id: string; wa_id: string; reserva_id: string | null; r2_key: string; mime: string;
-  tipo: string | null; datos: string | null; observaciones: string | null; creado: string;
+  tipo: string | null; datos: string | null; observaciones: string | null; alertas: string | null; creado: string;
 }
 
-export const ACTIVAS = `('pendiente_docs','pendiente_aprobacion','confirmada')`;
+export const ACTIVAS = `('pendiente_docs','pendiente_aprobacion','pendiente_sena','confirmada')`;
+export const ABIERTAS = `('pendiente_docs','pendiente_aprobacion','pendiente_sena')`;
 export const uid = (p = '') => p + Date.now().toString(36) + crypto.getRandomValues(new Uint32Array(1))[0].toString(36);
 export const ahoraTxt = () => fmtLocal(ahoraLocal());
 
@@ -76,20 +78,20 @@ export async function reservasDeCliente(env: Env, waId: string) {
   return (await env.DB.prepare(`SELECT * FROM reservas WHERE wa_id=?1 ORDER BY inicio DESC LIMIT 10`).bind(waId).all<Reserva>()).results;
 }
 export async function reservaAbierta(env: Env, waId: string) {
-  return env.DB.prepare(`SELECT * FROM reservas WHERE wa_id=?1 AND estado IN ('pendiente_docs','pendiente_aprobacion')
+  return env.DB.prepare(`SELECT * FROM reservas WHERE wa_id=?1 AND estado IN ${ABIERTAS}
     ORDER BY creado DESC LIMIT 1`).bind(waId).first<Reserva>();
 }
 
 export async function insertarReserva(env: Env, r: Reserva) {
   await env.DB.prepare(`INSERT INTO reservas (id, auto_id, wa_id, nombre, telefono, edad, antiguedad, direccion, barrio,
-    inicio, fin, dias, total, recargo, estado, notas, vence, origen, creado, actualizado)
-    VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20)`).bind(
+    inicio, fin, dias, total, recargo, estado, notas, vence, origen, creado, actualizado, ubicacion)
+    VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21)`).bind(
     r.id, r.auto_id, r.wa_id, r.nombre, r.telefono, r.edad, r.antiguedad, r.direccion, r.barrio,
-    r.inicio, r.fin, r.dias, r.total, r.recargo, r.estado, r.notas, r.vence, r.origen, r.creado, r.actualizado,
+    r.inicio, r.fin, r.dias, r.total, r.recargo, r.estado, r.notas, r.vence, r.origen, r.creado, r.actualizado, r.ubicacion,
   ).run();
 }
 const CAMPOS = ['auto_id', 'nombre', 'telefono', 'edad', 'antiguedad', 'direccion', 'barrio', 'inicio', 'fin', 'dias',
-  'total', 'recargo', 'estado', 'notas', 'vence'] as const;
+  'total', 'recargo', 'estado', 'notas', 'vence', 'ubicacion'] as const;
 export async function actualizarReserva(env: Env, id: string, cambios: Partial<Reserva>) {
   const keys = CAMPOS.filter((k) => k in cambios);
   if (!keys.length) return;

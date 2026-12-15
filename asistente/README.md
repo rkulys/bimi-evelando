@@ -1,15 +1,28 @@
-# Asistente de WhatsApp – Evelando
+# Evelando – copiloto de reservas
 
-Atiende a los clientes en el mismo número de WhatsApp Business que ya usás, mientras vos seguís usando la app normalmente.
+**Modo copiloto (el que usamos ahora):** no se conecta a WhatsApp ni usa proveedor. Vos seguís respondiendo desde tu WhatsApp. El panel web (sirve en el iPhone y en la compu) te arma cada respuesta.
 
-## Qué hace
-- Pregunta edad, antigüedad de libreta, barrio y fechas; cotiza (solo el total) y muestra qué modelos están libres.
-- Reserva una unidad libre (2 Joy Sedán, 2 Joy Hatch, 1 Alto) y la guarda 24 h para recibir los documentos.
-- Lee las fotos de la libreta (frente y dorso) y de la constancia de domicilio. Si algo está mal (borroso, vencida, falta un lado), lo vuelve a pedir.
-- Te avisa cuando una reserva está lista. **Vos aprobás en el panel** y el cliente recibe la reserva con tu formato y un evento de calendario (aviso 15 min antes).
-- Tu calendario del iPhone se actualiza solo (suscripción).
-- Si le escribís vos a un cliente desde WhatsApp, el asistente se calla en ese chat 12 h. Desde el panel lo reactivás.
-- Lo que no sabe responder (seña, seguro, quejas…) te lo pasa a vos.
+## Cómo se usa (iPhone o compu)
+1. **Atender** → poné el celular del cliente → pegá lo que te escribió (y subí las fotos que te mandó) → **Generar respuesta**.
+2. Revisás y editás el texto → **Enviar por WhatsApp** (abre el chat con el texto listo; vos tocás enviar) o **Copiar**.
+3. El asistente cotiza (solo el total), muestra qué autos están libres, reserva y guarda el auto 2 horas, y lee la libreta y la constancia.
+4. Con todo completo (libreta de los dos lados, constancia y ubicación), la reserva aparece en **Aprobar**. Aprobás y el panel te da el texto de la reserva con los datos de la seña y el link al calendario, listo para mandar.
+5. Cuando verificás la transferencia, tocás **Seña recibida** y te da el mensaje de confirmación.
+
+## Control de documentos
+- Lee primer nombre, primer apellido, cédula, vencimiento, departamento y categoría. Si algo no se lee, la pide de nuevo; sin eso no avanza.
+- **Cédula:** controla el dígito verificador. Si no cierra, la foto se rechaza (o se leyó mal o es falsa).
+- **Vencida:** no avanza.
+- **IA o edición:** busca en el archivo marcas de IA (C2PA, "trainedAlgorithmicMedia", nombres de generadores) o de editores (Photoshop, Canva…). Claude además mira señales visuales: letras deformes, sellos raros, captura de pantalla, foto de una pantalla. Si ve algo, pide una foto nueva y te muestra **⚠️ Revisá los documentos** al aprobar.
+- **Límite honesto:** WhatsApp borra los metadatos de las fotos y no hay detector de IA 100% confiable. La verificación final es mirar la libreta física cuando entregás el auto.
+
+## Para más adelante: modo automático
+Si un día hay volumen, el mismo sistema puede responder solo por la API oficial de WhatsApp. Todo lo de abajo es para eso; hoy no hace falta.
+
+## Qué hace (modo automático)
+- Pregunta edad, antigüedad de libreta, barrio y fechas; cotiza y muestra qué modelos están libres.
+- Reserva una unidad libre y la guarda para recibir los documentos.
+- Si le escribís vos a un cliente desde WhatsApp, el asistente se calla en ese chat 12 h.
 - 20:00: resumen de las entregas y retiros de mañana (si configurás `OWNER_WA`).
 
 ## Piezas
@@ -19,7 +32,7 @@ Atiende a los clientes en el mismo número de WhatsApp Business que ya usás, mi
 
 ## Puesta en marcha
 
-### 1. WhatsApp (coexistencia)
+### 1. WhatsApp (solo modo automático; en copiloto se saltea)
 La coexistencia se activa con un proveedor oficial (por ejemplo **360dialog**) o con Meta directo vía *Embedded Signup*:
 1. Elegí el proveedor y escaneá el QR desde la app WhatsApp Business (Ajustes → Herramientas para la empresa) cuando te lo pida.
 2. Guardá: token de API, *phone number id* y, si es Meta directo, el *app secret*.
@@ -37,13 +50,10 @@ npx wrangler d1 create evelando          # copiar el database_id a wrangler.toml
 npx wrangler r2 bucket create evelando-documentos
 npm run db:remote
 npx wrangler secret put ANTHROPIC_API_KEY
-npx wrangler secret put WA_TOKEN
-npx wrangler secret put WA_PHONE_NUMBER_ID
-npx wrangler secret put WA_VERIFY_TOKEN   # una clave inventada, larga
-npx wrangler secret put WA_APP_SECRET     # solo Meta directo
 npx wrangler secret put PANEL_TOKEN       # clave del panel
 npx wrangler secret put CAL_TOKEN         # clave del calendario
-npx wrangler secret put OWNER_WA          # opcional: tu número personal para avisos (ej. 59899123456)
+# Solo modo automático (sin estos, funciona en copiloto):
+# npx wrangler secret put WA_TOKEN / WA_PHONE_NUMBER_ID / WA_VERIFY_TOKEN / WA_APP_SECRET / OWNER_WA
 npm run deploy
 ```
 En `wrangler.toml` poné `WA_PROVIDER` (`meta` o `360dialog`) y `PUBLIC_URL`.

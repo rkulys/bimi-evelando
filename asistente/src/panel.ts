@@ -1,4 +1,4 @@
-// Panel para la dueña (se abre en el iPhone y se puede agregar a la pantalla de inicio).
+// Panel de Andrés (se abre en el iPhone y se puede agregar a la pantalla de inicio).
 export const PANEL_HTML = /* html */ `<!DOCTYPE html>
 <html lang="es"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -28,14 +28,14 @@ label{display:block;font-size:13px;color:var(--muted);margin:8px 0 3px}
 .msg.cliente{background:#fff;border:1px solid var(--line)}.msg.bot{background:#dcf8c6;margin-left:auto}.msg.duena{background:#c6e3f8;margin-left:auto}
 .msg.sistema{background:#fff3df;font-size:13px;margin:4px auto}.msg small{display:block;color:var(--muted);font-size:11px}
 .pre{white-space:pre-wrap;background:#f0fdf4;border:1px solid #cdeed8;border-radius:10px;padding:10px;font-size:15px}
-.hidden{display:none}h2{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:18px 4px 8px}
+.hidden{display:none}#modal{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9;display:flex;align-items:flex-end;justify-content:center}#modal>.card{width:100%;max-width:680px;max-height:90vh;overflow:auto;margin:0;border-radius:16px 16px 0 0;padding-bottom:calc(14px + env(safe-area-inset-bottom))}a.btn{display:inline-block;text-align:center;text-decoration:none}.alerta{background:var(--badbg);color:var(--bad);border-radius:10px;padding:8px 10px;margin-top:8px;font-size:14px}h2{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:18px 4px 8px}
 </style></head><body>
 <header><b>Evelando</b><span id="estado" class="badge"></span></header>
 <main id="main"><div class="card">Cargando…</div></main>
 <nav>
- <button data-v="aprobar" class="on"><span class="n">✅</span>Aprobar</button>
+ <button data-v="atender" class="on"><span class="n">💬</span>Atender</button>
+ <button data-v="aprobar"><span class="n">✅</span>Aprobar</button>
  <button data-v="reservas"><span class="n">📅</span>Reservas</button>
- <button data-v="chats"><span class="n">💬</span>Chats</button>
  <button data-v="cotizar"><span class="n">💲</span>Cotizar</button>
  <button data-v="ajustes"><span class="n">⚙️</span>Ajustes</button>
 </nav>
@@ -46,39 +46,55 @@ const DIAS=['dom','lun','mar','mié','jue','vie','sáb'];
 const f=s=>{if(!s)return'';const d=new Date(s.slice(0,16)+':00Z');return DIAS[d.getUTCDay()]+' '+d.getUTCDate()+'/'+(d.getUTCMonth()+1)+' '+s.slice(11,16)};
 let K=new URLSearchParams(location.search).get('k')||localStorage.getItem('k');
 if(K){localStorage.setItem('k',K);history.replaceState(null,'','/panel')}
-let D=null,V='aprobar',chatAbierto=null;
+let D=null,V='atender',chatAbierto=null,subidos=[];
 async function api(p,o={}){const r=await fetch('/api'+p,{...o,headers:{authorization:'Bearer '+K,'content-type':'application/json'},body:o.body?JSON.stringify(o.body):undefined});
  const j=await r.json().catch(()=>({}));if(r.status===401){pedirClave();throw new Error('clave')}if(!r.ok&&j.error)alert(j.error);return j}
 function pedirClave(){$('#main').innerHTML='<div class="card"><h3>Ingresá la clave del panel</h3><input id="k" type="password"><div class="row"><button class="btn" onclick="K=document.getElementById(\\'k\\').value;localStorage.setItem(\\'k\\',K);cargar()">Entrar</button></div></div>'}
-async function cargar(){if(!K)return pedirClave();D=await api('/resumen');$('#estado').textContent=D.ajustes.botActivo?'Asistente activo':'Asistente apagado';$('#estado').className='badge '+(D.ajustes.botActivo?'ok':'bad');ver(V)}
+async function cargar(){if(!K)return pedirClave();D=await api('/resumen');$('#estado').textContent=D.copiloto?'Copiloto':(D.ajustes.botActivo?'Asistente activo':'Asistente apagado');$('#estado').className='badge '+(D.copiloto||D.ajustes.botActivo?'ok':'bad');ver(V)}
 const auto=id=>D.autos.find(a=>a.id===id)?.nombre||id;
-const EST={pendiente_docs:['warn','Faltan documentos'],pendiente_aprobacion:['warn','Para aprobar'],confirmada:['ok','Confirmada'],cancelada:['','Cancelada'],rechazada:['bad','Rechazada']};
-const TIPO={libreta_frente:'Libreta frente',libreta_dorso:'Libreta dorso',constancia_domicilio:'Domicilio'};
+const EST={pendiente_docs:['warn','Faltan documentos'],pendiente_aprobacion:['warn','Para aprobar'],pendiente_sena:['warn','Esperando seña'],confirmada:['ok','Confirmada'],cancelada:['','Cancelada'],rechazada:['bad','Rechazada']};
+const TIPO={libreta_frente:'Libreta frente',libreta_dorso:'Libreta dorso',constancia_domicilio:'Domicilio',comprobante_sena:'Seña'};
+const CAMPO={primer_nombre:'Nombre',primer_apellido:'Apellido',cedula:'Cédula',vencimiento:'Vence',departamento:'Depto.',categoria:'Cat.'};
+function libreta(r){const d={};(r.docs||[]).forEach(x=>{if(x.tipo&&x.tipo.startsWith('libreta')&&x.datos)Object.assign(d,JSON.parse(x.datos))});
+ const k=Object.keys(CAMPO).filter(c=>d[c]);return k.length?'<div class="muted">🪪 '+k.map(c=>CAMPO[c]+': <b>'+esc(d[c])+'</b>').join(' · ')+'</div>':''}
+function alertas(r){const a=(r.docs||[]).flatMap(d=>d.alertas?JSON.parse(d.alertas):[]);return a.length?'<div class="alerta">⚠️ <b>Revisá los documentos:</b> '+a.map(esc).join(' · ')+'</div>':''}
+function modal(h){cerrar();const m=document.createElement('div');m.id='modal';m.innerHTML='<div class="card">'+h+'<div class="row"><button class="btn s" onclick="cerrar()">Cerrar</button></div></div>';m.onclick=e=>{if(e.target===m)cerrar()};document.body.appendChild(m)}
+function cerrar(){document.getElementById('modal')?.remove()}
+function mostrarEnvio(titulo,texto,wa,w){modal('<h3>'+esc(titulo)+'</h3><textarea id="envtx" rows="10">'+esc(texto)+'</textarea><div class="row">'+
+ (wa?'<button class="btn" onclick="abrirWa(\\''+(w||'')+'\\')">Enviar por WhatsApp</button>':'')+'<button class="btn s" onclick="copiarEnv(\\''+(w||'')+'\\')">Copiar</button></div>')}
+function waLink(w,t){return 'https://wa.me/'+w+'?text='+encodeURIComponent(t)}
+async function anotarEnviado(w,t){if(w)await api('/chats/'+w+'/enviar',{method:'POST',body:{texto:t}}).catch(()=>{})}
+async function abrirWa(w){const t=$('#envtx').value;const num=w||(chatAbierto||'');window.open(waLink(num,t),'_blank');await anotarEnviado(num,t);cerrar();if(V==='atender'&&chatAbierto)abrirChat(chatAbierto)}
+async function copiarEnv(w){const t=$('#envtx').value;await navigator.clipboard.writeText(t).catch(()=>{});await anotarEnviado(w||chatAbierto,t);alert('Copiado. Pegalo en el chat de WhatsApp.')}
 function tarjeta(r,acciones){const [c,t]=EST[r.estado]||['',r.estado];
  return '<div class="card"><div style="display:flex;justify-content:space-between;gap:8px"><h3>'+esc(r.nombre||r.wa_id)+'</h3><b>'+money(r.total)+'</b></div>'+
  '<div class="muted">'+esc(auto(r.auto_id))+' · '+f(r.inicio)+' → '+f(r.fin)+' · '+r.dias+' días</div>'+
  '<div class="muted">'+esc([r.direccion,r.barrio].filter(Boolean).join(', '))+(r.edad?' · '+r.edad+' años':'')+(r.antiguedad!=null?' · libreta '+r.antiguedad+' años':'')+'</div>'+
- (r.telefono?'<div class="muted"><a href="https://wa.me/'+esc(r.wa_id||r.telefono)+'">+'+esc(r.wa_id||r.telefono)+'</a></div>':'')+
- '<div style="margin-top:6px"><span class="badge '+c+'">'+t+'</span>'+(r.faltan?.length?' <span class="muted">Falta: '+r.faltan.map(x=>TIPO[x]).join(', ')+'</span>':'')+'</div>'+
- (r.docs?.length?'<div class="docs">'+r.docs.map(d=>{const dt=d.datos?JSON.parse(d.datos):{};return '<a href="/api/doc/'+d.id+'?k='+K+'" target="_blank">'+(d.mime.startsWith('image/')?'<img src="/api/doc/'+d.id+'?k='+K+'">':'<div class="card">📄 PDF</div>')+'<span>'+(TIPO[d.tipo]||'Otro')+(dt.vencimiento?' · vence '+esc(dt.vencimiento):'')+'</span></a>'}).join('')+'</div>':'')+
- (r.docs?.some(d=>d.observaciones)?'<div class="muted">⚠️ '+r.docs.filter(d=>d.observaciones).map(d=>esc(d.observaciones)).join(' · ')+'</div>':'')+
+ ((r.wa_id||r.telefono)?'<div class="muted"><a href="https://wa.me/'+esc(r.wa_id||r.telefono)+'">+'+esc(r.wa_id||r.telefono)+'</a></div>':'')+
+ (r.ubicacion?'<div class="muted">📍 '+(/^https?:/.test(r.ubicacion)?'<a target="_blank" href="'+esc(r.ubicacion)+'">ubicación</a>':'<a target="_blank" href="https://maps.google.com/?q='+encodeURIComponent(r.ubicacion)+'">'+esc(r.ubicacion)+'</a>')+'</div>':'')+libreta(r)+
+ '<div style="margin-top:6px"><span class="badge '+c+'">'+t+'</span>'+(r.faltan?.length?' <span class="muted">Falta: '+r.faltan.map(esc).join('; ')+'</span>':'')+'</div>'+
+ (r.docs?.length?'<div class="docs">'+r.docs.map(d=>{const dt=d.datos?JSON.parse(d.datos):{};return '<a href="/api/doc/'+d.id+'?k='+K+'" target="_blank">'+(d.mime.startsWith('image/')?'<img src="/api/doc/'+d.id+'?k='+K+'">':'<div class="card">📄 PDF</div>')+'<span>'+(d.alertas?'⚠️ ':'')+(TIPO[d.tipo]||'No válido')+(dt.vencimiento?' · vence '+esc(dt.vencimiento):'')+'</span></a>'}).join('')+'</div>':'')+
+ alertas(r)+(r.docs?.some(d=>d.observaciones)?'<div class="muted">⚠️ '+r.docs.filter(d=>d.observaciones).map(d=>esc(d.observaciones)).join(' · ')+'</div>':'')+
  (acciones?'<div class="row">'+acciones+'</div>':'')+'</div>'}
-function ver(v){V=v;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));({aprobar,reservas,chats,cotizar,ajustes})[v]();scrollTo(0,0)}
-function aprobar(){const pa=D.reservas.filter(r=>r.estado==='pendiente_aprobacion'),pd=D.reservas.filter(r=>r.estado==='pendiente_docs');
+function ver(v){V=v;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));({atender,aprobar,reservas,chats,cotizar,ajustes})[v]();scrollTo(0,0)}
+function aprobar(){const pa=D.reservas.filter(r=>r.estado==='pendiente_aprobacion'),pd=D.reservas.filter(r=>r.estado==='pendiente_docs'),ps=D.reservas.filter(r=>r.estado==='pendiente_sena');
  const atencion=D.chats.filter(c=>c.atencion);
  $('#main').innerHTML=(atencion.length?'<h2>Te necesitan</h2>'+atencion.map(c=>'<div class="card" onclick="abrirChat(\\''+c.wa_id+'\\')"><h3>🙋 '+esc(c.nombre||c.wa_id)+'</h3><div class="muted">'+esc(c.atencion)+'</div></div>').join(''):'')+
  '<h2>Para aprobar</h2>'+(pa.map(r=>tarjeta(r,'<button class="btn" onclick="ap(\\''+r.id+'\\')">Aprobar y enviar</button><button class="btn r" onclick="rech(\\''+r.id+'\\')">Rechazar</button>')).join('')||'<div class="muted">Nada para aprobar.</div>')+
+ '<h2>Esperando seña</h2>'+(ps.map(r=>tarjeta(r,'<button class="btn" onclick="sena(\\''+r.id+'\\')">Seña recibida</button><button class="btn s" onclick="cancelar(\\''+r.id+'\\')">Liberar auto</button>')).join('')||'<div class="muted">Ninguna.</div>')+
  '<h2>Esperando documentos</h2>'+(pd.map(r=>tarjeta(r,'<button class="btn s" onclick="cancelar(\\''+r.id+'\\')">Liberar auto</button>')).join('')||'<div class="muted">Ninguna.</div>')+
  '<h2>Avisos</h2>'+(D.avisos.map(a=>'<div class="card muted"><small>'+f(a.ts)+'</small><br>'+esc(a.texto)+'</div>').join('')||'<div class="muted">Sin avisos.</div>')}
-async function ap(id){if(!confirm('¿Aprobar? Se le manda al cliente la reserva y el evento.'))return;const r=await api('/reservas/'+id+'/aprobar',{method:'POST'});
- if(r.error){prompt('Copiá el texto y mandalo vos:',r.texto)}else alert('Confirmada y enviada ✓');cargar()}
+async function ap(id){if(!confirm('¿Aprobar? El cliente recibe la reserva y los datos para la seña.'))return;const r=await api('/reservas/'+id+'/aprobar',{method:'POST'});
+ const w=D.reservas.find(x=>x.id===id)?.wa_id;if(r.texto&&(r.wa||r.error))mostrarEnvio('Mandale la reserva al cliente',r.texto,r.wa,w);else if(r.ok)alert('Aprobada y enviada ✓');cargar()}
+async function sena(id){if(!confirm('¿Ya verificaste la transferencia de la seña?'))return;const r=await api('/reservas/'+id+'/sena',{method:'POST'});
+ const w=D.reservas.find(x=>x.id===id)?.wa_id;if(r.texto)mostrarEnvio('Avisale que quedó confirmada',r.texto,r.wa,w);else if(r.ok)alert('Confirmada ✓');cargar()}
 async function rech(id){const msg=prompt('Mensaje para el cliente (vacío para no mandar nada; podés escribirle vos desde WhatsApp):','');if(msg===null)return;
- await api('/reservas/'+id+'/rechazar',{method:'POST',body:{mensaje:msg||undefined}});cargar()}
+ const r=await api('/reservas/'+id+'/rechazar',{method:'POST',body:{mensaje:msg||undefined}});if(r.wa)mostrarEnvio('Mandale el mensaje',msg,r.wa,D.reservas.find(x=>x.id===id)?.wa_id);cargar()}
 async function cancelar(id){if(!confirm('¿Cancelar esta reserva y liberar el auto?'))return;await api('/reservas/'+id+'/cancelar',{method:'POST',body:{}});cargar()}
 async function copiarTexto(id){const r=await api('/reservas/'+id+'/texto',{method:'POST'});await navigator.clipboard.writeText(r.texto).catch(()=>prompt('Texto:',r.texto));alert('Copiado')}
 function reservas(){const act=D.reservas.filter(r=>r.estado==='confirmada').sort((a,b)=>a.inicio.localeCompare(b.inicio));
  const hoy=D.ahora.slice(0,10);
- const porAuto=D.autos.map(a=>{const rs=D.reservas.filter(r=>r.auto_id===a.id&&['confirmada','pendiente_aprobacion','pendiente_docs'].includes(r.estado)&&r.fin>=D.ahora);
+ const porAuto=D.autos.map(a=>{const rs=D.reservas.filter(r=>r.auto_id===a.id&&['confirmada','pendiente_sena','pendiente_aprobacion','pendiente_docs'].includes(r.estado)&&r.fin>=D.ahora);
   return '<div class="card"><h3>'+esc(a.nombre)+'</h3>'+(rs.map(r=>'<div class="muted">'+(r.estado==='confirmada'?'●':'○')+' '+f(r.inicio)+' → '+f(r.fin)+' · '+esc(r.nombre)+'</div>').join('')||'<div class="muted">Libre</div>')+'</div>'}).join('');
  $('#main').innerHTML='<h2>Por auto</h2>'+porAuto+'<h2>Confirmadas</h2>'+(act.map(r=>tarjeta(r,'<button class="btn s" onclick="copiarTexto(\\''+r.id+'\\')">Copiar texto</button><button class="btn r" onclick="cancelar(\\''+r.id+'\\')">Cancelar</button>')).join('')||'<div class="muted">Ninguna.</div>')+
  '<h2>Nueva reserva manual</h2><div class="card"><label>Auto</label><select id="na">'+D.autos.map(a=>'<option value="'+a.id+'">'+esc(a.nombre)+'</option>').join('')+'</select>'+
@@ -87,35 +103,57 @@ function reservas(){const act=D.reservas.filter(r=>r.estado==='confirmada').sort
  '<div class="row"><button class="btn" onclick="nueva()">Guardar</button></div></div>'}
 async function nueva(){const g=i=>document.getElementById(i).value;const r=await api('/reservas',{method:'POST',body:{auto_id:g('na'),modelo:D.autos.find(a=>a.id===g('na')).modelo,desde:g('nd'),hasta:g('nh'),nombre:g('nn'),telefono:g('nt'),direccion:g('ndir'),barrio:g('nb'),total:g('ntot')||undefined}});
  if(r.ok){alert('Guardada: '+money(r.reserva.total));cargar()}}
+function tel(s){let d=String(s||'').replace(/\\D/g,'');if(/^09\\d{7}$/.test(d))d='598'+d.slice(1);else if(/^9\\d{7}$/.test(d))d='598'+d;return d}
+function atender(){$('#main').innerHTML='<div class="card"><h3>Atender un cliente</h3><label>Celular del cliente</label><input id="at" type="tel" placeholder="099 123 456">'+
+ '<label>Nombre (opcional)</label><input id="an"><div class="row"><button class="btn" onclick="nuevoChat()">Abrir</button></div></div>'+
+ '<h2>Recientes</h2>'+D.chats.map(c=>'<div class="card" onclick="abrirChat(\\''+c.wa_id+'\\')"><div style="display:flex;justify-content:space-between"><h3>'+esc(c.nombre||('+'+c.wa_id))+'</h3><span class="muted">'+f(c.ultimo)+'</span></div>'+(c.atencion?'<span class="badge bad">'+esc(c.atencion)+'</span>':'')+'</div>').join('')}
+function nuevoChat(){const w=tel($('#at').value);if(w.length<8)return alert('Revisá el número');chatAbierto=w;window._nombre=$('#an').value;abrirChat(w)}
+async function subir(input){const w=chatAbierto;for(const file of input.files){$('#subs').insertAdjacentHTML('beforeend','<div class="muted">Subiendo '+esc(file.name)+'…</div>');
+ const r=await fetch('/api/copiloto/'+w+'/subir',{method:'POST',headers:{authorization:'Bearer '+K,'x-mime':file.type||'image/jpeg'},body:file}).then(x=>x.json());
+ if(r.error){alert(r.error);$('#subs').lastElementChild.remove();continue}subidos.push(r);$('#subs').lastElementChild.innerHTML='📎 '+esc(file.name)+' lista'+(r.alertas?.length?' <span class="alerta">⚠️ '+r.alertas.map(esc).join(' · ')+'</span>':'')}input.value=''}
+async function generar(){const b=$('#gen');b.disabled=true;b.textContent='Pensando…';
+ try{const r=await api('/copiloto/'+chatAbierto+'/borrador',{method:'POST',body:{texto:$('#tx').value,docs:subidos,nombre:window._nombre||undefined}});
+  subidos=[];window._nombre='';if(r.texto){await abrirChat(chatAbierto);mostrarEnvio(r.derivado?'Esto lo decidís vos':'Respuesta sugerida (podés editarla)',r.texto,r.wa,chatAbierto)}}
+ finally{b.disabled=false;b.textContent='Generar respuesta'}}
 function chats(){$('#main').innerHTML='<h2>Conversaciones</h2>'+D.chats.map(c=>{const p=c.pausado_hasta&&c.pausado_hasta>D.ahora;
  return '<div class="card" onclick="abrirChat(\\''+c.wa_id+'\\')"><div style="display:flex;justify-content:space-between"><h3>'+esc(c.nombre||('+'+c.wa_id))+'</h3><span class="muted">'+f(c.ultimo)+'</span></div>'+
  (p?'<span class="badge warn">Atendés vos</span> ':'<span class="badge ok">Asistente</span> ')+(c.atencion?'<span class="badge bad">'+esc(c.atencion)+'</span>':'')+'</div>'}).join('')}
-async function abrirChat(w){chatAbierto=w;V='chats';const r=await api('/chats/'+w+'/mensajes');const c=r.chat||{};const p=c.pausado_hasta&&c.pausado_hasta>D.ahora;
+async function abrirChat(w){chatAbierto=w;V='atender';subidos=[];const r=await api('/chats/'+w+'/mensajes');const c=r.chat||{};const p=c.pausado_hasta&&c.pausado_hasta>D.ahora;
  $('#main').innerHTML='<div class="card"><h3>'+esc(c.nombre||'+'+w)+'</h3><div class="muted"><a href="https://wa.me/'+w+'">Abrir en WhatsApp</a></div>'+
- '<div class="row">'+(p?'<button class="btn" onclick="chatAccion(\\'reanudar\\')">Que siga el asistente</button>':'<button class="btn s" onclick="chatAccion(\\'pausar\\')">Lo atiendo yo</button>')+'</div></div>'+
- r.mensajes.map(m=>'<div class="msg '+m.quien+'"><small>'+({cliente:'Cliente',bot:'Asistente',duena:'Vos',sistema:'Aviso'}[m.quien])+' · '+f(m.ts)+'</small>'+esc(m.texto)+'</div>').join('')+
- '<div class="card" style="margin-top:10px"><textarea id="tx" rows="3" placeholder="Escribir como el negocio…"></textarea><div class="row"><button class="btn" onclick="enviar()">Enviar</button></div></div>';scrollTo(0,document.body.scrollHeight)}
+ (D.copiloto?(c.atencion?'<div class="row"><button class="btn s" onclick="chatAccion(\\'reanudar\\')">Marcar resuelto</button></div>':''):'<div class="row">'+(p?'<button class="btn" onclick="chatAccion(\\'reanudar\\')">Que siga el asistente</button>':'<button class="btn s" onclick="chatAccion(\\'pausar\\')">Lo atiendo yo</button>')+'</div>')+'</div>'+
+ r.mensajes.map(m=>'<div class="msg '+m.quien+'"><small>'+({cliente:'Cliente',bot:'Asistente',duena:'Enviado',sistema:'Aviso'}[m.quien])+' · '+f(m.ts)+'</small>'+esc(m.texto)+'</div>').join('')+
+ (D.copiloto?'<div class="card" style="margin-top:10px"><label>Lo que te escribió el cliente (copialo de WhatsApp y pegalo). Podés agregar una indicación entre corchetes, ej. [ofrecele el Alto]</label><textarea id="tx" rows="4"></textarea>'+
+ '<label>Fotos o PDF que mandó (libreta, constancia, comprobante)</label><input type="file" accept="image/*,application/pdf" multiple onchange="subir(this)"><div id="subs"></div>'+
+ '<div class="row"><button class="btn" id="gen" onclick="generar()">Generar respuesta</button></div></div>':
+ '<div class="card" style="margin-top:10px"><textarea id="tx" rows="3" placeholder="Escribir como el negocio…"></textarea><div class="row"><button class="btn" onclick="enviar()">Enviar</button></div></div>');scrollTo(0,document.body.scrollHeight)}
 async function chatAccion(a){await api('/chats/'+chatAbierto+'/'+a,{method:'POST',body:{}});await cargar();abrirChat(chatAbierto)}
 async function enviar(){const t=$('#tx').value.trim();if(!t)return;await api('/chats/'+chatAbierto+'/enviar',{method:'POST',body:{texto:t}});abrirChat(chatAbierto)}
 function cotizar(){$('#main').innerHTML='<div class="card"><label>Barrio</label><input id="cb"><label>Desde</label><input id="cd" type="datetime-local"><label>Hasta</label><input id="ch" type="datetime-local">'+
  '<div class="row"><button class="btn" onclick="cot()">Cotizar</button></div></div><div id="cr"></div>'}
 async function cot(){const r=await api('/cotizar',{method:'POST',body:{barrio:$('#cb').value,desde:$('#cd').value,hasta:$('#ch').value}});if(r.error)return;
- $('#cr').innerHTML='<div class="card"><h3>'+money(r.total)+' · '+r.dias+' días</h3><div class="pre">'+esc(r.texto)+'</div><div class="row"><button class="btn s" onclick="navigator.clipboard.writeText('+esc(JSON.stringify(r.texto))+')">Copiar</button></div>'+
+ $('#cr').innerHTML='<div class="card"><h3>'+money(r.total)+' · '+r.dias+' días</h3>'+(r.aviso?'<div class="alerta">'+esc(r.aviso)+'</div>':'')+(r.diasReales<r.dias?'<div class="muted">Se cobra el mínimo de '+r.minimo+' días.</div>':'')+'<div class="pre">'+esc(r.texto)+'</div><div class="row"><button class="btn s" onclick="navigator.clipboard.writeText('+esc(JSON.stringify(r.texto))+')">Copiar</button></div>'+
  r.disponibilidad.map(d=>'<div class="muted">'+esc(d.nombre)+': '+(d.libres.length?'<span class="badge ok">'+d.libres.length+' libre(s)</span>':'<span class="badge bad">ocupado</span>')+'</div>').join('')+'</div>'}
-function ajustes(){const a=D.ajustes;$('#main').innerHTML='<div class="card"><h3>Asistente</h3><div class="row"><button class="btn '+(a.botActivo?'r':'')+'" onclick="guardar({botActivo:'+(!a.botActivo)+'})">'+(a.botActivo?'Apagar asistente':'Encender asistente')+'</button></div></div>'+
+function ajustes(){const a=D.ajustes;$('#main').innerHTML=(D.copiloto?'':'<div class="card"><h3>Asistente</h3><div class="row"><button class="btn '+(a.botActivo?'r':'')+'" onclick="guardar({botActivo:'+(!a.botActivo)+'})">'+(a.botActivo?'Apagar asistente':'Encender asistente')+'</button></div></div>')+
+ '<div class="card"><h3>Seña</h3><label>Monto de la seña</label><input id="b1" type="number" value="'+a.sena+'"><label>Datos para la transferencia (banco, cuenta, titular)</label><textarea id="b2" rows="4">'+esc(a.datosTransferencia)+'</textarea>'+
+ '<label>Horas para mandar documentos</label><input id="b3" type="number" value="'+a.horasParaDocumentos+'"><label>Horas para mandar la seña</label><input id="b4" type="number" value="'+a.horasParaSena+'">'+
+ '<label>Barrios cerca de Pocitos (envío gratis desde 7 días), separados por coma</label><textarea id="b5" rows="4">'+esc(a.barriosCerca.join(', '))+'</textarea>'+
+ '<label>Mínimo de días si incluye 24/12 o 31/12</label><input id="b6" type="number" value="'+a.minDiasFiestas+'"><label>Quién aprueba</label><input id="b7" value="'+esc(a.nombreHumano)+'">'+
+ '<div class="row"><button class="btn" onclick="guardarSena()">Guardar</button></div></div>'+
  '<div class="card"><h3>Calendario del iPhone</h3><div class="muted">Ajustes → Calendario → Cuentas → Agregar cuenta → Otra → Agregar calendario suscrito, y pegá este link:</div><div class="pre" style="word-break:break-all">'+esc(D.calUrl)+'</div><div class="row"><button class="btn s" onclick="navigator.clipboard.writeText(D.calUrl);alert(\\'Copiado\\')">Copiar link</button></div></div>'+
  '<div class="card"><h3>Precios y reglas</h3><label>Precio por día</label><input id="a1" type="number" value="'+a.precioDia+'"><label>Lavado + entrega + retiro</label><input id="a2" type="number" value="'+a.envio+'">'+
  '<label>Mínimo de días</label><input id="a3" type="number" value="'+a.minDias+'"><label>Envío gratis desde (días)</label><input id="a4" type="number" value="'+a.diasEnvioGratis+'">'+
  '<label>Edad mínima (vacío = sin mínimo)</label><input id="a5" type="number" value="'+(a.edadMinima??'')+'"><label>Antigüedad mínima de libreta en años (vacío = sin mínimo)</label><input id="a6" type="number" value="'+(a.antiguedadMinimaAnios??'')+'">'+
  '<label>Lo que el asistente tiene que saber (seña, combustible, horarios…)</label><textarea id="a7" rows="4">'+esc(a.infoExtra)+'</textarea>'+
- '<label>Texto de la reserva</label><textarea id="a8" rows="10">'+esc(a.plantillaReserva)+'</textarea><div class="muted">Campos: {nombre} {modelo} {desde} {hasta} {dias} {total} {direccion} {barrio}</div>'+
+ '<label>Texto de la reserva</label><textarea id="a8" rows="10">'+esc(a.plantillaReserva)+'</textarea><div class="muted">Campos: {nombre} {modelo} {desde} {hasta} {dias} {total} {direccion} {barrio} {sena} {resto} {datosTransferencia}</div>'+
  '<div class="row"><button class="btn" onclick="guardarForm()">Guardar</button></div></div>'+
  '<div class="card"><h3>Avanzado</h3><div class="muted">Fechas especiales, barrios con recargo, modelos (JSON)</div><textarea id="aj" rows="12" style="font-family:monospace;font-size:12px">'+esc(JSON.stringify({especiales:a.especiales,recargoLejos:a.recargoLejos,barriosNoLlegamos:a.barriosNoLlegamos,modelos:a.modelos,horasParaDocumentos:a.horasParaDocumentos,pausaHorasSiIntervengo:a.pausaHorasSiIntervengo,toleranciaHoras:a.toleranciaHoras},null,1))+'</textarea>'+
  '<div class="row"><button class="btn s" onclick="guardarJson()">Guardar avanzado</button></div></div>'}
 async function guardar(o){await api('/ajustes',{method:'PUT',body:o});await cargar();ver('ajustes')}
 function guardarForm(){const n=i=>{const v=document.getElementById(i).value;return v===''?null:Number(v)};
  guardar({precioDia:n('a1'),envio:n('a2'),minDias:n('a3'),diasEnvioGratis:n('a4'),edadMinima:n('a5'),antiguedadMinimaAnios:n('a6'),infoExtra:$('#a7').value,plantillaReserva:$('#a8').value})}
+function guardarSena(){const n=i=>Number(document.getElementById(i).value);
+ guardar({sena:n('b1'),datosTransferencia:$('#b2').value,horasParaDocumentos:n('b3'),horasParaSena:n('b4'),barriosCerca:$('#b5').value.split(',').map(x=>x.trim()).filter(Boolean),minDiasFiestas:n('b6'),nombreHumano:$('#b7').value.trim()||'Andrés'})}
 function guardarJson(){try{guardar(JSON.parse($('#aj').value))}catch(e){alert('JSON inválido: '+e.message)}}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>ver(b.dataset.v));
-cargar();setInterval(()=>{if(V!=='chats'&&V!=='ajustes'&&V!=='cotizar')cargar()},60000);
+cargar();setInterval(()=>{if(V==='aprobar'||V==='reservas')cargar()},60000);
 </script></body></html>`;

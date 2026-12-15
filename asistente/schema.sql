@@ -1,16 +1,16 @@
 CREATE TABLE IF NOT EXISTS autos (
   id TEXT PRIMARY KEY, modelo TEXT NOT NULL, nombre TEXT NOT NULL, matricula TEXT DEFAULT '', activo INTEGER DEFAULT 1
 );
-INSERT OR IGNORE INTO autos (id, modelo, nombre) VALUES
-  ('sedan1','joy-sedan','Joy Sedán 1'), ('sedan2','joy-sedan','Joy Sedán 2'),
-  ('hatch1','joy-hatch','Joy Hatch 1'), ('hatch2','joy-hatch','Joy Hatch 2'),
-  ('alto1','alto','Suzuki Alto');
+INSERT OR IGNORE INTO autos (id, modelo, nombre, matricula) VALUES
+  ('sedan09','joy-sedan','Joy Sedán …09','…09'), ('sedan26','joy-sedan','Joy Sedán …26','…26'),
+  ('hatch44','joy-hatch','Joy Hatch …44','…44'), ('hatch86','joy-hatch','Joy Hatch …86','…86'),
+  ('alto42','alto','Suzuki Alto …42','…42');
 
 CREATE TABLE IF NOT EXISTS reservas (
   id TEXT PRIMARY KEY, auto_id TEXT NOT NULL, wa_id TEXT, nombre TEXT, telefono TEXT,
   edad INTEGER, antiguedad REAL, direccion TEXT, barrio TEXT,
   inicio TEXT NOT NULL, fin TEXT NOT NULL, dias INTEGER, total INTEGER, recargo INTEGER DEFAULT 0,
-  estado TEXT NOT NULL, notas TEXT DEFAULT '', vence TEXT, origen TEXT DEFAULT 'bot',
+  ubicacion TEXT, estado TEXT NOT NULL, notas TEXT DEFAULT '', vence TEXT, origen TEXT DEFAULT 'bot',
   creado TEXT, actualizado TEXT
 );
 CREATE INDEX IF NOT EXISTS reservas_auto ON reservas(auto_id, inicio);
@@ -18,7 +18,7 @@ CREATE INDEX IF NOT EXISTS reservas_wa ON reservas(wa_id);
 
 CREATE TABLE IF NOT EXISTS documentos (
   id TEXT PRIMARY KEY, wa_id TEXT, reserva_id TEXT, r2_key TEXT, mime TEXT,
-  tipo TEXT, datos TEXT, observaciones TEXT, creado TEXT
+  tipo TEXT, datos TEXT, observaciones TEXT, alertas TEXT, creado TEXT
 );
 
 CREATE TABLE IF NOT EXISTS chats (

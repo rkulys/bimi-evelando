@@ -1,8 +1,8 @@
 import { DurableObject } from 'cloudflare:workers';
 import type Anthropic from '@anthropic-ai/sdk';
 import { avisoSistema, responder } from './agente';
-import { estaPausado, leerAjustes, log, pausar, tocarChat, uid, type Env, ahoraTxt } from './db';
-import { tokenIcs } from './negocio';
+import { estaPausado, leerAjustes, log, pausar, tocarChat, type Env } from './db';
+import { guardarDocumento } from './negocio';
 import { descargarMedia, enviarTexto, marcarLeido, type Eco, type Entrante } from './whatsapp';
 
 type Msg = Anthropic.Beta.BetaMessageParam;
@@ -14,6 +14,15 @@ const MAX_MENSAJES = 80;
  * Un objeto por cliente: ordena sus mensajes, junta los que llegan seguidos (fotos de a varias)
  * y guarda el historial de la conversación con Claude.
  */
+function bloquesDoc(id: string, url: string, mime: string, texto: string): Bloque[] {
+  const b: Bloque[] = [];
+  if (mime.startsWith('image/')) b.push({ type: 'image', source: { type: 'url', url } });
+  else if (mime === 'application/pdf') b.push({ type: 'document', source: { type: 'url', url } });
+  const visible = mime.startsWith('image/') || mime === 'application/pdf';
+  b.push({ type: 'text', text: `[Sistema] El cliente mandó ${visible ? 'este archivo' : `un archivo (${mime}) que no podés ver`}: documento_id=${id}${texto ? `. Texto: ${texto}` : ''}` });
+  return b;
+}
+
 export class Chat extends DurableObject<Env> {
   sql: SqlStorage;
   constructor(ctx: DurableObjectState, env: Env) {
@@ -28,12 +37,12 @@ export class Chat extends DurableObject<Env> {
   async recibir(ev: Entrante | Eco) {
     const env = this.env;
     if (ev.tipo === 'eco') {
-      // La dueña escribió desde la app: el asistente se aparta de este chat por un rato.
+      // Andrés escribió desde la app: el asistente se aparta de este chat por un rato.
       const aj = await leerAjustes(env);
       await tocarChat(env, ev.waId);
       await log(env, ev.waId, 'duena', ev.texto);
       await pausar(env, ev.waId, aj.pausaHorasSiIntervengo);
-      this.sql.exec(`INSERT INTO notas (texto) VALUES (?)`, `La dueña le escribió al cliente: «${ev.texto}»`);
+      this.sql.exec(`INSERT INTO notas (texto) VALUES (?)`, `Andrés le escribió al cliente: «${ev.texto}»`);
       return;
     }
     await tocarChat(env, ev.waId, ev.nombre);
@@ -47,52 +56,9 @@ export class Chat extends DurableObject<Env> {
     this.sql.exec(`DELETE FROM notas`);
   }
 
-  async alarm() {
+  /** Le pasa a Claude lo nuevo con el historial y guarda la conversación. */
+  async conversar(waId: string, bloques: Bloque[]) {
     const env = this.env;
-    const filas = this.sql.exec<{ n: number; ev: string }>(`SELECT n, ev FROM pendientes ORDER BY n`).toArray();
-    if (!filas.length) return;
-    this.sql.exec(`DELETE FROM pendientes WHERE n <= ?`, filas[filas.length - 1].n);
-    const evs = filas.map((f) => JSON.parse(f.ev) as Entrante);
-    const waId = evs[0].waId;
-
-    // 1) Guardar todo (texto y documentos), esté o no activo el asistente.
-    const bloques: Bloque[] = [];
-    for (const e of evs) {
-      if (e.msgId) await marcarLeido(env, e.msgId);
-      if ((e.kind === 'image' || e.kind === 'document') && e.mediaId) {
-        try {
-          const { bytes, mime } = await descargarMedia(env, e.mediaId);
-          const id = uid('d');
-          const key = `${waId}/${id}`;
-          await env.DOCS.put(key, bytes, { httpMetadata: { contentType: mime } });
-          await env.DB.prepare(`INSERT INTO documentos (id, wa_id, r2_key, mime, creado) VALUES (?1, ?2, ?3, ?4, ?5)`)
-            .bind(id, waId, key, mime, ahoraTxt()).run();
-          await log(env, waId, 'cliente', `[${e.kind === 'image' ? 'foto' : 'archivo'} ${id}] ${e.texto}`.trim());
-          const url = `${env.PUBLIC_URL}/media/${id}/${await tokenIcs(env, id)}`;
-          if (mime.startsWith('image/')) bloques.push({ type: 'image', source: { type: 'url', url } });
-          else if (mime === 'application/pdf') bloques.push({ type: 'document', source: { type: 'url', url } });
-          bloques.push({ type: 'text', text: `[Sistema] El cliente mandó ${mime.startsWith('image/') || mime === 'application/pdf' ? 'este archivo' : `un archivo (${mime}) que no podés ver`}: documento_id=${id}${e.texto ? `. Texto: ${e.texto}` : ''}` });
-        } catch (err) {
-          bloques.push({ type: 'text', text: `[Sistema] El cliente mandó un archivo pero no se pudo descargar. Pedile que lo reenvíe.` });
-          console.log('media', (err as Error).message);
-        }
-      } else if (e.kind === 'audio') {
-        await log(env, waId, 'cliente', '[audio]');
-        bloques.push({ type: 'text', text: '[Sistema] El cliente mandó un audio, que no podés escuchar. Pedile con amabilidad que lo escriba.' });
-      } else {
-        await log(env, waId, 'cliente', e.texto);
-        bloques.push({ type: 'text', text: e.texto || '[mensaje vacío]' });
-      }
-    }
-
-    const aj = await leerAjustes(env);
-    if (!aj.botActivo || (await estaPausado(env, waId))) {
-      // Lo atiende la dueña: se anota para que el asistente sepa qué pasó cuando vuelva.
-      const resumen = bloques.filter((b): b is Anthropic.Beta.BetaTextBlockParam => b.type === 'text').map((b) => b.text).join(' / ');
-      this.sql.exec(`INSERT INTO notas (texto) VALUES (?)`, `Mientras atendía la dueña, el cliente escribió: «${resumen}»`);
-      return;
-    }
-
     // 2) Historial: nueva conversación si pasó mucho tiempo o se hizo muy larga.
     const ultimo = Number(this.sql.exec<{ v: string }>(`SELECT v FROM meta WHERE k='ultimo'`).toArray()[0]?.v ?? 0);
     const cantidad = this.sql.exec<{ c: number }>(`SELECT count(*) AS c FROM historial`).one().c;
@@ -114,12 +80,82 @@ export class Chat extends DurableObject<Env> {
       await log(env, waId, 'sistema', `El asistente falló: ${(err as Error).message}`);
       // Se reintenta con el próximo mensaje: devolver lo pendiente a la cola no hace falta, queda en notas.
       this.sql.exec(`INSERT INTO notas (texto) VALUES (?)`, `Mensajes sin responder por un error: «${bloques.map((b) => (b.type === 'text' ? b.text : `[${b.type}]`)).join(' / ')}»`);
-      return;
+      return null;
     }
     if (notas.length) this.sql.exec(`DELETE FROM notas WHERE n <= ?`, notas[notas.length - 1].n);
     for (const m of res.historial.slice(historial.length)) this.sql.exec(`INSERT INTO historial (msg) VALUES (?)`, JSON.stringify(m));
     this.sql.exec(`INSERT INTO meta (k, v) VALUES ('ultimo', ?) ON CONFLICT(k) DO UPDATE SET v=excluded.v`, String(Date.now()));
 
+    return res;
+  }
+
+  /** Modo copiloto: Andrés pega lo que escribió el cliente (y sube sus fotos); devuelve el borrador de respuesta. */
+  async borrador(waId: string, texto: string, docs: { id: string; url: string; mime: string }[]) {
+    const env = this.env;
+    await tocarChat(env, waId);
+    const bloques: Bloque[] = [];
+    for (const d of docs) {
+      await log(env, waId, 'cliente', `[foto ${d.id}]`);
+      bloques.push(...bloquesDoc(d.id, d.url, d.mime, ''));
+    }
+    if (texto.trim()) {
+      await log(env, waId, 'cliente', texto.trim());
+      bloques.push({ type: 'text', text: texto.trim() });
+    }
+    if (!bloques.length) bloques.push({ type: 'text', text: '[Sistema] Sin mensaje nuevo: sugerí cómo seguir la conversación.' });
+    const res = await this.conversar(waId, bloques);
+    if (!res) return { error: 'El asistente falló; probá de nuevo en un momento.' };
+    if (res.texto) await log(env, waId, 'bot', `(borrador) ${res.texto}`);
+    return { texto: res.texto, derivado: res.derivado };
+  }
+
+  /** Lo que Andrés terminó mandando (si cambió el borrador, el asistente lo tiene en cuenta). */
+  async enviado(waId: string, texto: string) {
+    await log(this.env, waId, 'duena', texto);
+    this.sql.exec(`INSERT INTO notas (texto) VALUES (?)`, `Lo que finalmente se le mandó al cliente fue: «${texto}»`);
+  }
+
+  async alarm() {
+    const env = this.env;
+    const filas = this.sql.exec<{ n: number; ev: string }>(`SELECT n, ev FROM pendientes ORDER BY n`).toArray();
+    if (!filas.length) return;
+    this.sql.exec(`DELETE FROM pendientes WHERE n <= ?`, filas[filas.length - 1].n);
+    const evs = filas.map((f) => JSON.parse(f.ev) as Entrante);
+    const waId = evs[0].waId;
+
+    // 1) Guardar todo (texto y documentos), esté o no activo el asistente.
+    const bloques: Bloque[] = [];
+    for (const e of evs) {
+      if (e.msgId) await marcarLeido(env, e.msgId);
+      if ((e.kind === 'image' || e.kind === 'document') && e.mediaId) {
+        try {
+          const { bytes, mime } = await descargarMedia(env, e.mediaId);
+          const d = await guardarDocumento(env, waId, bytes, mime);
+          await log(env, waId, 'cliente', `[${e.kind === 'image' ? 'foto' : 'archivo'} ${d.id}] ${e.texto}`.trim());
+          bloques.push(...bloquesDoc(d.id, d.url, mime, e.texto));
+        } catch (err) {
+          bloques.push({ type: 'text', text: `[Sistema] El cliente mandó un archivo pero no se pudo descargar. Pedile que lo reenvíe.` });
+          console.log('media', (err as Error).message);
+        }
+      } else if (e.kind === 'audio') {
+        await log(env, waId, 'cliente', '[audio]');
+        bloques.push({ type: 'text', text: '[Sistema] El cliente mandó un audio, que no podés escuchar. Pedile con amabilidad que lo escriba.' });
+      } else {
+        await log(env, waId, 'cliente', e.texto);
+        bloques.push({ type: 'text', text: e.texto || '[mensaje vacío]' });
+      }
+    }
+
+    const aj = await leerAjustes(env);
+    if (!aj.botActivo || (await estaPausado(env, waId))) {
+      // Lo atiende Andrés: se anota para que el asistente sepa qué pasó cuando vuelva.
+      const resumen = bloques.filter((b): b is Anthropic.Beta.BetaTextBlockParam => b.type === 'text').map((b) => b.text).join(' / ');
+      this.sql.exec(`INSERT INTO notas (texto) VALUES (?)`, `Mientras atendía Andrés, el cliente escribió: «${resumen}»`);
+      return;
+    }
+
+    const res = await this.conversar(waId, bloques);
+    if (!res) return;
     if (res.texto) {
       try {
         await enviarTexto(env, waId, res.texto);

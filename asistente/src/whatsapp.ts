@@ -7,7 +7,7 @@ function base(env: Env) {
 }
 function headers(env: Env): Record<string, string> {
   return env.WA_PROVIDER === '360dialog'
-    ? { 'D360-API-KEY': env.WA_TOKEN, 'Content-Type': 'application/json' }
+    ? { 'D360-API-KEY': env.WA_TOKEN ?? '', 'Content-Type': 'application/json' }
     : { Authorization: `Bearer ${env.WA_TOKEN}`, 'Content-Type': 'application/json' };
 }
 function urlMensajes(env: Env) {

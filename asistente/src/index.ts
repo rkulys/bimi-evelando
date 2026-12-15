@@ -4,11 +4,11 @@ import {
   type Env, type Reserva,
 } from './db';
 import { ahoraLocal, DAY, diaLocal, fmtLocal, humano, parseLocal } from './fechas';
-import { aprobar, avisarDuena, crearReserva, icsCliente, icsDuena, textoReserva, tokenIcs } from './negocio';
+import { aprobar, avisarDuena, crearReserva, enCopiloto, guardarDocumento, icsCliente, icsDuena, linkWa, senaRecibida, textoReserva, tokenIcs } from './negocio';
 import { PANEL_HTML } from './panel';
-import { cotizar, recargoBarrio } from './precio';
+import { cotizar, problemaDias } from './precio';
 import { enviarTexto, firmaValida, leerWebhook } from './whatsapp';
-import { faltantes } from './agente';
+import { revisarCompleta } from './agente';
 
 export { Chat } from './chat';
 
@@ -17,7 +17,10 @@ const json = (data: unknown, status = 200) =>
 const igual = (a: string, b: string) => a.length === b.length && crypto.subtle.timingSafeEqual(new TextEncoder().encode(a), new TextEncoder().encode(b));
 
 function chatStub(env: Env, waId: string) {
-  return env.CHAT.get(env.CHAT.idFromName(waId)) as unknown as { recibir(ev: unknown): Promise<void>; reiniciar(): Promise<void> };
+  return env.CHAT.get(env.CHAT.idFromName(waId)) as unknown as {
+    recibir(ev: unknown): Promise<void>; reiniciar(): Promise<void>; enviado(waId: string, texto: string): Promise<void>;
+    borrador(waId: string, texto: string, docs: { id: string; url: string; mime: string }[]): Promise<{ texto?: string; derivado?: boolean; error?: string }>;
+  };
 }
 
 export default {
@@ -27,7 +30,7 @@ export default {
 
     // ---------- WhatsApp ----------
     if (p.startsWith('/webhook/')) {
-      if (!igual(p.slice(9), env.WA_VERIFY_TOKEN)) return new Response('no', { status: 403 });
+      if (!env.WA_VERIFY_TOKEN || !igual(p.slice(9), env.WA_VERIFY_TOKEN)) return new Response('no', { status: 403 });
       if (req.method === 'GET') {
         if (url.searchParams.get('hub.mode') === 'subscribe' && url.searchParams.get('hub.verify_token') === env.WA_VERIFY_TOKEN)
           return new Response(url.searchParams.get('hub.challenge') ?? '');
@@ -80,11 +83,18 @@ export default {
       await actualizarReserva(env, r.id, { estado: 'cancelada', notas: `${r.notas ?? ''} Vencida: no llegaron los documentos.`.trim() });
       await avisarDuena(env, `⌛ Se liberó la reserva de ${r.nombre ?? r.wa_id} (${humano(parseLocal(r.inicio)!)}): no mandó los documentos a tiempo.`);
     }
+    // Seña que no llegó a tiempo: solo se avisa (Andrés decide si libera el auto).
+    const sinSena = (await env.DB.prepare(`SELECT * FROM reservas WHERE estado='pendiente_sena' AND vence IS NOT NULL AND vence < ?1`)
+      .bind(ahora).all<Reserva>()).results;
+    for (const r of sinSena) {
+      await actualizarReserva(env, r.id, { vence: null });
+      await avisarDuena(env, `💸 ${r.nombre ?? r.wa_id} no mandó la seña a tiempo (${humano(parseLocal(r.inicio)!)}). Escribile o liberá el auto desde el panel.`);
+    }
     // 20:00 de Montevideo: resumen de mañana.
     if (new Date(ev.scheduledTime).getUTCHours() === 23) {
       const man = diaLocal(ahoraLocal() + DAY);
       const lista = await autos(env);
-      const rs = (await env.DB.prepare(`SELECT * FROM reservas WHERE estado IN ('confirmada','pendiente_aprobacion')
+      const rs = (await env.DB.prepare(`SELECT * FROM reservas WHERE estado IN ('confirmada','pendiente_aprobacion','pendiente_sena')
         AND (substr(inicio,1,10)=?1 OR substr(fin,1,10)=?1) ORDER BY inicio`).bind(man).all<Reserva>()).results;
       if (rs.length) {
         const lineas = rs.flatMap((r) => {
@@ -111,33 +121,35 @@ async function servirDoc(env: Env, id: string) {
 async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Promise<Response> {
   const p = url.pathname.slice(4); // sin "/api"
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const body: Record<string, any> = req.method === 'POST' || req.method === 'PUT' ? await req.json<Record<string, any>>().catch(() => ({})) : {};
+  const body: Record<string, any> = (req.method === 'POST' || req.method === 'PUT') && !p.endsWith('/subir') ? await req.json<Record<string, any>>().catch(() => ({})) : {};
   const aj = await leerAjustes(env);
   let m: RegExpExecArray | null;
 
   if (p === '/resumen') {
     const desde = fmtLocal(ahoraLocal() - DAY);
-    const rs = (await env.DB.prepare(`SELECT * FROM reservas WHERE (estado IN ('pendiente_docs','pendiente_aprobacion','confirmada') AND fin >= ?1)
+    const rs = (await env.DB.prepare(`SELECT * FROM reservas WHERE (estado IN ('pendiente_docs','pendiente_aprobacion','pendiente_sena','confirmada') AND fin >= ?1)
       OR actualizado >= ?1 ORDER BY inicio`).bind(desde).all<Reserva>()).results;
     const conDocs = await Promise.all(rs.map(async (r) => ({
       ...r,
-      docs: (await documentosDe(env, '', r.id)).map((d) => ({ id: d.id, tipo: d.tipo, mime: d.mime, datos: d.datos, observaciones: d.observaciones })),
-      faltan: r.estado === 'pendiente_docs' ? await faltantes(env, r.id) : [],
+      docs: (await documentosDe(env, '', r.id)).map((d) => ({ id: d.id, tipo: d.tipo, mime: d.mime, datos: d.datos, observaciones: d.observaciones, alertas: d.alertas })),
+      faltan: r.estado === 'pendiente_docs' && r.wa_id ? (await revisarCompleta(env, r.wa_id, r.id, false)).falta : [],
     })));
     const chats = (await env.DB.prepare(`SELECT * FROM chats ORDER BY ultimo DESC LIMIT 40`).all()).results;
     const avisos = (await env.DB.prepare(`SELECT texto, ts FROM mensajes WHERE wa_id='duena' ORDER BY id DESC LIMIT 20`).all()).results;
-    return json({ reservas: conDocs, chats, avisos, autos: await autos(env), ajustes: aj, ahora: fmtLocal(ahoraLocal()), calUrl: `${env.PUBLIC_URL}/cal/${env.CAL_TOKEN}.ics` });
+    return json({ reservas: conDocs, chats, avisos, autos: await autos(env), ajustes: aj, ahora: fmtLocal(ahoraLocal()), calUrl: `${env.PUBLIC_URL}/cal/${env.CAL_TOKEN}.ics`, copiloto: enCopiloto(env) });
   }
   if ((m = /^\/doc\/([\w-]+)$/.exec(p))) return servirDoc(env, m[1]);
 
-  if ((m = /^\/reservas\/([\w-]+)\/(aprobar|rechazar|cancelar|texto)$/.exec(p)) && req.method === 'POST') {
+  if ((m = /^\/reservas\/([\w-]+)\/(aprobar|rechazar|cancelar|texto|sena)$/.exec(p)) && req.method === 'POST') {
     const [, id, accion] = m;
     if (accion === 'aprobar') return json(await aprobar(env, id));
+    if (accion === 'sena') return json(await senaRecibida(env, id));
     const r = await reserva(env, id);
     if (!r) return json({ error: 'No existe' }, 404);
     if (accion === 'texto') return json({ texto: await textoReserva(env, r) });
     await actualizarReserva(env, id, { estado: accion === 'rechazar' ? 'rechazada' : 'cancelada', notas: `${r.notas ?? ''} ${body.motivo ?? ''}`.trim() });
     if (r.wa_id && body.mensaje) {
+      if (enCopiloto(env)) return json({ ok: true, wa: linkWa(r.wa_id, String(body.mensaje)) });
       await enviarTexto(env, r.wa_id, String(body.mensaje));
       await log(env, r.wa_id, 'duena', String(body.mensaje));
     }
@@ -156,10 +168,11 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
   if (p === '/cotizar' && req.method === 'POST') {
     const i = parseLocal(body.desde), f = parseLocal(body.hasta);
     if (i == null || f == null) return json({ error: 'Fechas inválidas' }, 400);
-    const c = cotizar(aj, i, f, recargoBarrio(aj, body.barrio), body.modelo);
+    const c = cotizar(aj, i, f, body.barrio ?? '', body.modelo);
     if (!c) return json({ error: 'La devolución tiene que ser después de la entrega' }, 400);
+    const aviso = problemaDias(aj, i, f);
     const disp = await disponibilidad(env, aj, fmtLocal(i), fmtLocal(f));
-    return json({ ...c, texto: `Del ${humano(i)} al ${humano(f)} son ${c.dias} días, el total es ${money(c.total)} con entrega y retiro incluidos.`, disponibilidad: disp });
+    return json({ ...c, aviso, texto: `Del ${humano(i)} al ${humano(f)} son *${money(c.total)}*.`, disponibilidad: disp });
   }
   if ((m = /^\/chats\/(\w+)\/mensajes$/.exec(p))) {
     const msgs = (await env.DB.prepare(`SELECT quien, texto, ts FROM mensajes WHERE wa_id=?1 ORDER BY id DESC LIMIT 100`).bind(m[1]).all()).results.reverse();
@@ -172,12 +185,30 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
       await env.DB.prepare(`UPDATE chats SET atencion=NULL WHERE wa_id=?1`).bind(waId).run();
     } else if (accion === 'pausar') await pausar(env, waId, Number(body.horas) || 24 * 30);
     else if (accion === 'reiniciar') await chatStub(env, waId).reiniciar();
+    else if (enCopiloto(env)) await chatStub(env, waId).enviado(waId, String(body.texto ?? ''));
     else {
       await enviarTexto(env, waId, String(body.texto ?? ''));
       await log(env, waId, 'duena', String(body.texto ?? ''));
       await pausar(env, waId, aj.pausaHorasSiIntervengo);
     }
     return json({ ok: true });
+  }
+  // ---------- copiloto: Andrés pega lo que escribió el cliente y sube sus fotos ----------
+  if ((m = /^\/copiloto\/(\d{8,15})\/subir$/.exec(p)) && req.method === 'POST') {
+    const mime = (req.headers.get('x-mime') || 'image/jpeg').split(';')[0];
+    if (!/^(image\/(jpeg|png|webp|gif)|application\/pdf)$/.test(mime)) return json({ error: 'Solo fotos (JPG, PNG, WEBP) o PDF. Si es HEIC, mandala desde Fotos como JPG.' }, 400);
+    const bytes = await req.arrayBuffer();
+    if (bytes.byteLength > 15_000_000) return json({ error: 'El archivo es muy grande' }, 400);
+    const d = await guardarDocumento(env, m[1], bytes, mime);
+    return json({ id: d.id, url: d.url, mime, alertas: d.alertas });
+  }
+  if ((m = /^\/copiloto\/(\d{8,15})\/borrador$/.exec(p)) && req.method === 'POST') {
+    const waId = m[1];
+    if (body.nombre) await env.DB.prepare(`INSERT INTO chats (wa_id, nombre, ultimo) VALUES (?1, ?2, datetime('now'))
+      ON CONFLICT(wa_id) DO UPDATE SET nombre=COALESCE(chats.nombre, excluded.nombre)`).bind(waId, String(body.nombre)).run();
+    const docs = Array.isArray(body.docs) ? body.docs.map((d: { id: string; url: string; mime: string }) => ({ id: String(d.id), url: String(d.url), mime: String(d.mime) })) : [];
+    const r = await chatStub(env, waId).borrador(waId, String(body.texto ?? ''), docs);
+    return json({ ...r, wa: r.texto ? linkWa(waId, r.texto) : null }, r.error ? 500 : 200);
   }
   if (p === '/ajustes' && req.method === 'PUT') {
     const nuevo = { ...aj, ...body } as Ajustes;
