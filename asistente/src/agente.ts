@@ -329,8 +329,12 @@ export async function responder(env: Env, waId: string, historial: Msg[], nuevo:
     const resp = await client.beta.messages.create({
       model: env.MODEL || 'claude-opus-5-5',
       max_tokens: 16000,
-      betas: ['server-side-fallback-2026-07-01'],
+      // thinking-binding-controls: cuando cambian las reglas (el prompt de sistema o las
+      // herramientas), el razonamiento guardado de los chats viejos ya no vale. Con
+      // drop_block la API lo descarta y sigue, en vez de fallar el chat con un 400.
+      betas: ['server-side-fallback-2026-07-01', 'thinking-binding-controls-2026-08-01'],
       fallbacks: 'default',
+      thinking: { type: 'adaptive', block_binding: { prefix_mismatch_behavior: 'drop_block' } },
       output_config: { effort: 'medium' },
       cache_control: { type: 'ephemeral' },
       system: sistema(aj, modoCopiloto(env)),
