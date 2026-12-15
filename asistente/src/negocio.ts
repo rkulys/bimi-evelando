@@ -157,7 +157,7 @@ export const linkWa = (waId: string | null, texto: string) => (waId ? `https://w
 export async function guardarDocumento(env: Env, waId: string, bytes: ArrayBuffer, mime: string) {
   const id = uid('d');
   const key = `${waId}/${id}`;
-  await env.DOCS.put(key, bytes, { httpMetadata: { contentType: mime } });
+  await env.DOCS.put(key, bytes, { metadata: { mime } });
   const alertas = marcasEnArchivo(bytes);
   await env.DB.prepare(`INSERT INTO documentos (id, wa_id, r2_key, mime, alertas, creado) VALUES (?1, ?2, ?3, ?4, ?5, ?6)`)
     .bind(id, waId, key, mime, alertas.length ? JSON.stringify(alertas) : null, ahoraTxt()).run();

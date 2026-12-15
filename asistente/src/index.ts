@@ -87,7 +87,8 @@ export default {
       await avisarDuena(env, `⌛ ${r.nombre ?? r.wa_id} no pagó la seña a tiempo (${humano(parseLocal(r.inicio)!)}): el auto quedó libre. Si paga igual, marcá "Seña recibida" en el panel y se le asigna si sigue libre.`);
     }
     // 20:00 de Montevideo: resumen de mañana.
-    if (new Date(ev.scheduledTime).getUTCHours() === 23) {
+    const t = new Date(ev.scheduledTime);
+    if (t.getUTCHours() === 23 && t.getUTCMinutes() < 5) {
       const man = diaLocal(ahoraLocal() + DAY);
       const lista = await autos(env);
       const rs = (await env.DB.prepare(`SELECT * FROM reservas WHERE estado IN ('confirmada','pendiente_aprobacion','pendiente_sena')
@@ -109,9 +110,9 @@ export default {
 async function servirDoc(env: Env, id: string) {
   const d = await env.DB.prepare(`SELECT r2_key, mime FROM documentos WHERE id=?1`).bind(id).first<{ r2_key: string; mime: string }>();
   if (!d) return new Response('no', { status: 404 });
-  const obj = await env.DOCS.get(d.r2_key);
+  const obj = await env.DOCS.get(d.r2_key, 'arrayBuffer');
   if (!obj) return new Response('no', { status: 404 });
-  return new Response(obj.body, { headers: { 'content-type': d.mime, 'cache-control': 'private, max-age=3600' } });
+  return new Response(obj, { headers: { 'content-type': d.mime, 'cache-control': 'private, max-age=3600' } });
 }
 
 async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Promise<Response> {

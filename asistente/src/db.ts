@@ -3,7 +3,7 @@ import { ahoraLocal, fmtLocal, parseLocal } from './fechas';
 
 export interface Env {
   DB: D1Database;
-  DOCS: R2Bucket;
+  DOCS: KVNamespace; // fotos y PDF de los clientes
   CHAT: DurableObjectNamespace;
   ANTHROPIC_API_KEY: string;
   ANTHROPIC_BASE_URL?: string;
