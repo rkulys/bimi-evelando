@@ -40,14 +40,14 @@ export async function crearReserva(env: Env, n: NuevaReserva): Promise<{ ok: tru
     return { ok: false, error: 'Ese auto ya está ocupado en esas fechas.' };
   }
   const auto = (await autos(env)).find((a) => a.id === autoId);
-  const c = cotizar(aj, i, f, n.barrio, auto?.modelo ?? n.modelo)!;
+  const c = cotizar(aj, i, f, n.barrio, auto?.modelo ?? n.modelo, { edad: n.edad, antiguedad: n.antiguedad })!;
   const ahora = ahoraTxt();
   const r: Reserva = {
     id: uid('r'), auto_id: autoId, wa_id: n.waId, nombre: n.nombre, telefono: n.telefono ?? n.waId,
     edad: n.edad ?? null, antiguedad: n.antiguedad ?? null, direccion: n.direccion, barrio: n.barrio,
     inicio: ini, fin, dias: c.dias, total: n.total ?? c.total, recargo: c.recargo, ubicacion: null,
     estado: n.estado ?? 'pendiente_docs', notas: n.notas ?? '',
-    vence: (n.estado ?? 'pendiente_docs') === 'pendiente_docs' ? fmtLocal(ahoraLocal() + aj.horasParaDocumentos * 3_600_000) : null,
+    vence: null, // sin plazo hasta que Andrés envía la reserva
     origen: n.origen ?? 'bot', creado: ahora, actualizado: ahora,
   };
   await insertarReserva(env, r);
@@ -59,7 +59,7 @@ export function datosPlantilla(aj: Ajustes, r: Reserva, modeloId: string) {
     nombre: r.nombre ?? '', telefono: r.telefono ?? '', modelo: nombreModelo(aj, modeloId),
     desde: humano(parseLocal(r.inicio)!), hasta: humano(parseLocal(r.fin)!),
     direccion: r.direccion ?? '', barrio: r.barrio ?? '', dias: String(r.dias), total: money(r.total), notas: r.notas ?? '',
-    sena: money(aj.sena), resto: money(r.total - aj.sena), datosTransferencia: aj.datosTransferencia.trim(),
+    sena: money(aj.sena), resto: money(r.total - aj.sena), horasSena: String(aj.horasParaSena),
   };
 }
 export function render(tpl: string, d: Record<string, string>) {
@@ -136,6 +136,19 @@ export async function tokenIcs(env: Env, id: string) {
   return [...mac.slice(0, 12)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+/** Confirma que la unidad de la reserva sigue libre; si no, busca otra del mismo modelo. */
+export async function asegurarAuto(env: Env, r: Reserva): Promise<{ ok: true; autoId: string } | { ok: false; error: string }> {
+  const aj = await leerAjustes(env);
+  const occ = new Set((await ocupadas(env, r.inicio, r.fin, r.id)).map((x) => x.auto_id));
+  if (r.auto_id && !occ.has(r.auto_id)) return { ok: true, autoId: r.auto_id };
+  const lista = await autos(env);
+  const modelo = lista.find((x) => x.id === r.auto_id)?.modelo;
+  const otro = lista.find((x) => x.modelo === modelo && !occ.has(x.id));
+  if (otro) return { ok: true, autoId: otro.id };
+  const libres = aj.modelos.filter((m) => lista.some((x) => x.modelo === m.id && !occ.has(x.id))).map((m) => m.nombre);
+  return { ok: false, error: `Ya no hay ${nombreModelo(aj, modelo ?? '')} libre en esas fechas.${libres.length ? ` Libres: ${libres.join(', ')}.` : ' No hay ningún auto libre.'}` };
+}
+
 export const enCopiloto = (env: Env) => !env.WA_TOKEN || env.WA_MODE === 'copiloto';
 export const linkIcs = async (env: Env, id: string) => `${env.PUBLIC_URL}/ics/${id}/${await tokenIcs(env, id)}.ics`;
 export const linkWa = (waId: string | null, texto: string) => (waId ? `https://wa.me/${waId}?text=${encodeURIComponent(texto)}` : null);
@@ -144,7 +157,7 @@ export const linkWa = (waId: string | null, texto: string) => (waId ? `https://w
 export async function guardarDocumento(env: Env, waId: string, bytes: ArrayBuffer, mime: string) {
   const id = uid('d');
   const key = `${waId}/${id}`;
-  await env.DOCS.put(key, bytes, { httpMetadata: { contentType: mime } });
+  await env.DOCS.put(key, bytes, { metadata: { mime } });
   const alertas = marcasEnArchivo(bytes);
   await env.DB.prepare(`INSERT INTO documentos (id, wa_id, r2_key, mime, alertas, creado) VALUES (?1, ?2, ?3, ?4, ?5, ?6)`)
     .bind(id, waId, key, mime, alertas.length ? JSON.stringify(alertas) : null, ahoraTxt()).run();
@@ -158,8 +171,10 @@ export async function aprobar(env: Env, id: string): Promise<{ ok: boolean; erro
   const r = await reserva(env, id);
   if (!r) return { ok: false, error: 'No existe', texto: '' };
   if (r.estado !== 'pendiente_aprobacion') return { ok: false, error: `No se puede aprobar: la reserva está en estado ${r.estado}.`, texto: '' };
-  if (!aj.datosTransferencia.trim()) return { ok: false, error: 'Primero cargá los datos para la transferencia de la seña en Ajustes.', texto: '' };
-  await actualizarReserva(env, id, { estado: 'pendiente_sena', vence: fmtLocal(ahoraLocal() + aj.horasParaSena * 3_600_000) });
+  const a = await asegurarAuto(env, r);
+  if (!a.ok) return { ok: false, error: a.error, texto: '' };
+  r.auto_id = a.autoId;
+  await actualizarReserva(env, id, { auto_id: a.autoId, estado: 'pendiente_sena', vence: fmtLocal(ahoraLocal() + aj.horasParaSena * 3_600_000) });
   const link = await linkIcs(env, r.id);
   let texto = await textoReserva(env, r);
   if (enCopiloto(env) || !r.wa_id) {
@@ -182,8 +197,14 @@ export async function aprobar(env: Env, id: string): Promise<{ ok: boolean; erro
 export async function senaRecibida(env: Env, id: string): Promise<{ ok: boolean; error?: string; texto?: string; wa?: string | null }> {
   const r = await reserva(env, id);
   if (!r) return { ok: false, error: 'No existe' };
-  if (r.estado !== 'pendiente_sena') return { ok: false, error: `La reserva está en estado ${r.estado}.` };
-  await actualizarReserva(env, id, { estado: 'confirmada', vence: null });
+  if (r.estado !== 'pendiente_sena' && r.estado !== 'vencida') return { ok: false, error: `La reserva está en estado ${r.estado}.` };
+  if (r.estado === 'vencida') {
+    // Pagó tarde: se le asigna si el auto (u otro igual) sigue libre.
+    const a = await asegurarAuto(env, r);
+    if (!a.ok) return { ok: false, error: `${a.error} Ofrecele otro auto o cambiar la reserva; si no acepta, se le devuelve la seña.` };
+    r.auto_id = a.autoId;
+  }
+  await actualizarReserva(env, id, { auto_id: r.auto_id, estado: 'confirmada', vence: null });
   const texto = `¡Recibimos la seña! 🙌 Tu reserva quedó *confirmada*: ${humano(parseLocal(r.inicio)!)} en ${[r.direccion, r.barrio].filter(Boolean).join(', ')}. Te avisamos 15 minutos antes de llegar.`;
   if (enCopiloto(env) || !r.wa_id) return { ok: true, texto, wa: linkWa(r.wa_id, texto) };
   try { await enviarTexto(env, r.wa_id, texto); await log(env, r.wa_id, 'bot', texto); return { ok: true }; }

@@ -5,8 +5,8 @@
     "dev": "wrangler dev",
     "test": "vitest run",
     "typecheck": "tsc -p .",
-    "db:local": "wrangler d1 execute evelando --local --file schema.sql",
-    "db:remote": "wrangler d1 execute evelando --remote --file schema.sql",
+    "db:local": "wrangler d1 execute donandres-rentacar --local --file schema.sql",
+    "db:remote": "wrangler d1 execute donandres-rentacar --remote --file schema.sql",
     "deploy": "wrangler deploy",
     "e2e": "bash scripts/e2e.sh"
   },

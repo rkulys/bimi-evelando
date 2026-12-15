@@ -1,16 +1,21 @@
-name = "evelando-asistente"
+# Don Andrés Rent a Car: panel de reservas (copiloto).
+# Se publica en unicogps.com/donandresrentacar: el worker de unicogps.com le pasa esas
+# direcciones por un service binding (ver rkulys/unicogps-web). No tiene dirección propia.
+name = "donandres-rentacar"
 main = "src/index.ts"
 compatibility_date = "2026-12-01"
 compatibility_flags = ["nodejs_compat"]
+workers_dev = false
 
 [[d1_databases]]
 binding = "DB"
-database_name = "evelando"
-database_id = "REEMPLAZAR_CON_ID_DE_D1"
+database_name = "donandres-rentacar"
+database_id = "REEMPLAZAR_CON_ID_DE_D1"   # lo completa scripts/publicar.sh
 
-[[r2_buckets]]
+# Fotos y PDF de los documentos (KV: no hace falta activar R2 en la cuenta).
+[[kv_namespaces]]
 binding = "DOCS"
-bucket_name = "evelando-documentos"
+id = "REEMPLAZAR_CON_ID_DE_KV"            # lo completa scripts/publicar.sh
 
 [[durable_objects.bindings]]
 name = "CHAT"
@@ -20,15 +25,16 @@ class_name = "Chat"
 tag = "v1"
 new_sqlite_classes = ["Chat"]
 
-# Cada hora: vence reservas sin documentos. 23:00 UTC = 20:00 Montevideo: resumen del día siguiente.
+# Cada 5 minutos: vence la seña a las 2 h. 23:00 UTC = 20:00 Montevideo: resumen del día siguiente.
 [triggers]
-crons = ["0 * * * *"]
+crons = ["*/5 * * * *"]
 
 [vars]
-WA_PROVIDER = "meta"          # "meta" (Cloud API directo) o "360dialog"
-GRAPH_VERSION = "v23.0"
+WA_MODE = "copiloto"          # sin WhatsApp API: Andrés envía desde su WhatsApp
+PUBLIC_URL = "https://unicogps.com/donandresrentacar"
+BASE_PATH = "/donandresrentacar"
 MODEL = "claude-opus-5-5"
-PUBLIC_URL = "https://evelando-asistente.TU-SUBDOMINIO.workers.dev"
-# Secretos (wrangler secret put NOMBRE):
-#   ANTHROPIC_API_KEY, WA_TOKEN, WA_PHONE_NUMBER_ID, WA_VERIFY_TOKEN, WA_APP_SECRET (opcional),
-#   PANEL_TOKEN, CAL_TOKEN, OWNER_WA (opcional: tu número personal para avisos)
+WA_PROVIDER = "meta"          # solo modo automático (futuro)
+GRAPH_VERSION = "v23.0"
+# Secretos (los carga scripts/publicar.sh): PANEL_TOKEN, CAL_TOKEN, ANTHROPIC_API_KEY.
+# Solo modo automático (futuro): WA_TOKEN, WA_PHONE_NUMBER_ID, WA_VERIFY_TOKEN, WA_APP_SECRET, OWNER_WA.

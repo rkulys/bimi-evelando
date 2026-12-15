@@ -18,9 +18,10 @@ export interface Ajustes {
   soloDiasHabiles: boolean;             // entregas y devoluciones solo de lunes a viernes
   toleranciaHoras: number;
   sena: number;
-  datosTransferencia: string;
-  horasParaDocumentos: number;          // cuánto se guarda el auto esperando documentos y ubicación
-  horasParaSena: number;                // plazo para transferir la seña después de aprobada
+  horasParaSena: number;                // desde que se envía la reserva: el auto queda bloqueado este tiempo esperando la seña
+  extraJovenPorDia: number;             // extra por día cobrado si es menor de edadSinExtra o tiene menos de antiguedadSinExtra
+  edadSinExtra: number;
+  antiguedadSinExtra: number;
   edadMinima: number | null;
   antiguedadMinimaAnios: number | null;
   pausaHorasSiIntervengo: number;
@@ -56,14 +57,15 @@ export const AJUSTES_DEFAULT: Ajustes = {
   soloDiasHabiles: true,
   toleranciaHoras: 3,
   sena: 2000,
-  datosTransferencia: '',
-  horasParaDocumentos: 2,
   horasParaSena: 2,
+  extraJovenPorDia: 1000,
+  edadSinExtra: 25,
+  antiguedadSinExtra: 2,
   edadMinima: null,
   antiguedadMinimaAnios: null,
   pausaHorasSiIntervengo: 12,
   avisoMin: 15,
-  infoExtra: 'Entregamos y retiramos el auto en el domicilio del cliente en Montevideo. El precio incluye lavado, entrega y retiro. Se reserva con una seña por transferencia; el resto se paga en efectivo o transferencia cuando llevamos el auto.',
+  infoExtra: 'Entregamos y retiramos el auto en el domicilio del cliente en Montevideo. El precio incluye lavado, entrega y retiro. Se reserva con una seña que se paga con la solicitud de pago de WhatsApp; el resto se paga en efectivo o transferencia cuando llevamos el auto.',
   plantillaReserva: `✅ *RESERVA APROBADA*
 
 👤 Cliente: {nombre}
@@ -76,10 +78,9 @@ export const AJUSTES_DEFAULT: Ajustes = {
 🗓️ Días: {dias}
 💰 Total: {total}
 
-Para confirmarla transferí la seña de *{sena}* a:
-{datosTransferencia}
+Para confirmarla te mando ahora una *solicitud de pago* por WhatsApp para la seña de *{sena}*. Tenés *{horasSena} horas* para pagarla; después el auto se libera.
 
-Mandanos el comprobante por acá. El resto ({resto}) lo pagás cuando te llevamos el auto.
+El resto ({resto}) lo pagás cuando te llevamos el auto.
 Te avisamos 15 minutos antes de llegar. ¡Gracias por elegirnos!`,
 };
 

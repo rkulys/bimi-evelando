@@ -35,11 +35,18 @@ export function incluyeFiesta(aj: Ajustes, inicio: number, fin: number): boolean
 export interface Cotizacion {
   diasReales: number; dias: number; minimo: number;
   alquiler: number; envio: number; recargo: number; total: number;
-  diasEspeciales: number; envioGratisPosible: boolean;
+  diasEspeciales: number; envioGratisPosible: boolean; extraJoven: number;
+}
+export interface Conductor { edad?: number | null; antiguedad?: number | null }
+
+/** ¿Corresponde el extra por conductor joven o con poca antigüedad? null si falta el dato. */
+export function llevaExtra(aj: Ajustes, c: Conductor): boolean | null {
+  if (c.edad == null || c.antiguedad == null) return null;
+  return c.edad < aj.edadSinExtra || c.antiguedad < aj.antiguedadSinExtra;
 }
 
 /** inicio/fin en hora local (ms "UTC ingenuo"). El barrio es el de entrega. */
-export function cotizar(aj: Ajustes, inicio: number, fin: number, barrio?: string | null, modeloId?: string | null): Cotizacion | null {
+export function cotizar(aj: Ajustes, inicio: number, fin: number, barrio?: string | null, modeloId?: string | null, conductor: Conductor = {}): Cotizacion | null {
   if (!(fin > inicio)) return null;
   const horas = (fin - inicio) / 3_600_000;
   const diasReales = Math.max(1, Math.ceil((horas - (aj.toleranciaHoras || 0)) / 24 - 1e-9));
@@ -54,5 +61,6 @@ export function cotizar(aj: Ajustes, inicio: number, fin: number, barrio?: strin
   const envioGratisPosible = dias >= aj.diasEnvioGratis;
   const envio = envioGratisPosible && esCerca(aj, barrio) ? 0 : aj.envio;
   const recargo = recargoBarrio(aj, barrio);
-  return { diasReales, dias, minimo, alquiler, envio, recargo, total: alquiler + envio + recargo, diasEspeciales, envioGratisPosible };
+  const extraJoven = llevaExtra(aj, conductor) ? aj.extraJovenPorDia * dias : 0;
+  return { diasReales, dias, minimo, alquiler, envio, recargo, total: alquiler + envio + recargo + extraJoven, diasEspeciales, envioGratisPosible, extraJoven };
 }

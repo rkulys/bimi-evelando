@@ -7,7 +7,7 @@ import { ics } from '../src/negocio';
 import { cedulaValida, marcasEnArchivo, problemasLibreta } from '../src/validar';
 
 const aj = AJUSTES_DEFAULT;
-const c = (a: string, b: string, barrio = '') => cotizar(aj, parseLocal(a)!, parseLocal(b)!, barrio)!;
+const c = (a: string, b: string, barrio = '', edad = 30, antiguedad = 5) => cotizar(aj, parseLocal(a)!, parseLocal(b)!, barrio, null, { edad, antiguedad })!;
 
 describe('precios (reglas de Andrés)', () => {
   it('viernes 18/12 12:00 a lunes 21/12 8:00 = $9.500', () => {
@@ -33,6 +33,15 @@ describe('precios (reglas de Andrés)', () => {
   it('barrio lejano suma $1.000 (con o sin tildes)', () => {
     expect(recargoBarrio(aj, 'casabo')).toBe(1000);
     expect(c('2026-12-18T12:00', '2026-12-21T08:00', 'Casabó').total).toBe(10500);
+  });
+  it('caso Emma: 23 años, Colón, 24/12 → mínimo 5 días = $21.000', () => {
+    expect(c('2026-12-24T12:00', '2026-12-29T12:00', 'Colón', 23, 4).total).toBe(21000);
+    expect(c('2026-12-23T12:00', '2026-12-28T12:00', 'Colón', 23, 4).total).toBe(21000);
+    expect(c('2026-12-24T12:00', '2026-12-26T12:00', 'Colón', 23, 4).dias).toBe(5);
+  });
+  it('extra por poca antigüedad aunque tenga 25 o más', () => {
+    expect(c('2026-12-18T12:00', '2026-12-21T08:00', 'Pocitos', 40, 1).total).toBe(12500);
+    expect(c('2026-12-18T12:00', '2026-12-21T08:00', 'Pocitos', 25, 2).total).toBe(9500);
   });
   it('nunca sábado ni domingo', () => {
     expect(problemaDias(aj, parseLocal('2026-12-19T12:00')!, parseLocal('2026-12-22T12:00')!)).toContain('la entrega');

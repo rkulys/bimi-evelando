@@ -4,7 +4,7 @@ import {
   type Env, type Reserva,
 } from './db';
 import { ahoraLocal, DAY, diaLocal, fmtLocal, humano, parseLocal } from './fechas';
-import { aprobar, avisarDuena, crearReserva, enCopiloto, guardarDocumento, icsCliente, icsDuena, linkWa, senaRecibida, textoReserva, tokenIcs } from './negocio';
+import { aprobar, asegurarAuto, avisarDuena, crearReserva, enCopiloto, guardarDocumento, icsCliente, icsDuena, linkWa, senaRecibida, textoReserva, tokenIcs } from './negocio';
 import { PANEL_HTML } from './panel';
 import { cotizar, problemaDias } from './precio';
 import { enviarTexto, firmaValida, leerWebhook } from './whatsapp';
@@ -26,7 +26,10 @@ function chatStub(env: Env, waId: string) {
 export default {
   async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(req.url);
-    const p = url.pathname;
+    const base = (env.BASE_PATH || '').replace(/\/$/, '');
+    if (base && !url.pathname.startsWith(base)) return new Response('no', { status: 404 });
+    const p = url.pathname.slice(base.length) || '/';
+    if (base) url.pathname = p;
 
     // ---------- WhatsApp ----------
     if (p.startsWith('/webhook/')) {
@@ -64,7 +67,7 @@ export default {
     }
 
     // ---------- panel ----------
-    if (p === '/' || p === '/panel') return new Response(PANEL_HTML, { headers: { 'content-type': 'text/html; charset=utf-8' } });
+    if (p === '/' || p === '/panel') return new Response(PANEL_HTML.replace('const B=""', `const B=${JSON.stringify(base)}`), { headers: { 'content-type': 'text/html; charset=utf-8' } });
     if (p.startsWith('/api/')) {
       const k = req.headers.get('authorization')?.replace(/^Bearer /, '') ?? url.searchParams.get('k') ?? '';
       if (!env.PANEL_TOKEN || !igual(k, env.PANEL_TOKEN)) return json({ error: 'No autorizado' }, 401);
@@ -75,23 +78,17 @@ export default {
   },
 
   async scheduled(ev: ScheduledController, env: Env) {
-    // Reservas que no recibieron los documentos a tiempo: se liberan.
+    // Seña que no llegó en el plazo: la reserva cae y el auto se libera.
     const ahora = fmtLocal(ahoraLocal());
-    const vencidas = (await env.DB.prepare(`SELECT * FROM reservas WHERE estado='pendiente_docs' AND vence IS NOT NULL AND vence < ?1`)
-      .bind(ahora).all<Reserva>()).results;
-    for (const r of vencidas) {
-      await actualizarReserva(env, r.id, { estado: 'cancelada', notas: `${r.notas ?? ''} Vencida: no llegaron los documentos.`.trim() });
-      await avisarDuena(env, `⌛ Se liberó la reserva de ${r.nombre ?? r.wa_id} (${humano(parseLocal(r.inicio)!)}): no mandó los documentos a tiempo.`);
-    }
-    // Seña que no llegó a tiempo: solo se avisa (Andrés decide si libera el auto).
     const sinSena = (await env.DB.prepare(`SELECT * FROM reservas WHERE estado='pendiente_sena' AND vence IS NOT NULL AND vence < ?1`)
       .bind(ahora).all<Reserva>()).results;
     for (const r of sinSena) {
-      await actualizarReserva(env, r.id, { vence: null });
-      await avisarDuena(env, `💸 ${r.nombre ?? r.wa_id} no mandó la seña a tiempo (${humano(parseLocal(r.inicio)!)}). Escribile o liberá el auto desde el panel.`);
+      await actualizarReserva(env, r.id, { estado: 'vencida', vence: null });
+      await avisarDuena(env, `⌛ ${r.nombre ?? r.wa_id} no pagó la seña a tiempo (${humano(parseLocal(r.inicio)!)}): el auto quedó libre. Si paga igual, marcá "Seña recibida" en el panel y se le asigna si sigue libre.`);
     }
     // 20:00 de Montevideo: resumen de mañana.
-    if (new Date(ev.scheduledTime).getUTCHours() === 23) {
+    const t = new Date(ev.scheduledTime);
+    if (t.getUTCHours() === 23 && t.getUTCMinutes() < 5) {
       const man = diaLocal(ahoraLocal() + DAY);
       const lista = await autos(env);
       const rs = (await env.DB.prepare(`SELECT * FROM reservas WHERE estado IN ('confirmada','pendiente_aprobacion','pendiente_sena')
@@ -113,9 +110,9 @@ export default {
 async function servirDoc(env: Env, id: string) {
   const d = await env.DB.prepare(`SELECT r2_key, mime FROM documentos WHERE id=?1`).bind(id).first<{ r2_key: string; mime: string }>();
   if (!d) return new Response('no', { status: 404 });
-  const obj = await env.DOCS.get(d.r2_key);
+  const obj = await env.DOCS.get(d.r2_key, 'arrayBuffer');
   if (!obj) return new Response('no', { status: 404 });
-  return new Response(obj.body, { headers: { 'content-type': d.mime, 'cache-control': 'private, max-age=3600' } });
+  return new Response(obj, { headers: { 'content-type': d.mime, 'cache-control': 'private, max-age=3600' } });
 }
 
 async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Promise<Response> {
@@ -127,11 +124,12 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
 
   if (p === '/resumen') {
     const desde = fmtLocal(ahoraLocal() - DAY);
-    const rs = (await env.DB.prepare(`SELECT * FROM reservas WHERE (estado IN ('pendiente_docs','pendiente_aprobacion','pendiente_sena','confirmada') AND fin >= ?1)
+    const rs = (await env.DB.prepare(`SELECT * FROM reservas WHERE (estado IN ('pendiente_docs','pendiente_aprobacion','pendiente_sena','vencida','confirmada') AND fin >= ?1)
       OR actualizado >= ?1 ORDER BY inicio`).bind(desde).all<Reserva>()).results;
     const conDocs = await Promise.all(rs.map(async (r) => ({
       ...r,
       docs: (await documentosDe(env, '', r.id)).map((d) => ({ id: d.id, tipo: d.tipo, mime: d.mime, datos: d.datos, observaciones: d.observaciones, alertas: d.alertas })),
+      autoOcupado: ['pendiente_docs', 'pendiente_aprobacion', 'vencida'].includes(r.estado) ? !(await asegurarAuto(env, r)).ok : false,
       faltan: r.estado === 'pendiente_docs' && r.wa_id ? (await revisarCompleta(env, r.wa_id, r.id, false)).falta : [],
     })));
     const chats = (await env.DB.prepare(`SELECT * FROM chats ORDER BY ultimo DESC LIMIT 40`).all()).results;
@@ -160,7 +158,7 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
     const res = await crearReserva(env, {
       waId: body.telefono ? String(body.telefono).replace(/\D/g, '').replace(/^0?9/, '5989') : null,
       desde: body.desde, hasta: body.hasta, modelo: body.modelo, autoId: body.auto_id || null,
-      nombre: body.nombre ?? '', telefono: body.telefono ?? null, direccion: body.direccion ?? '', barrio: body.barrio ?? '',
+      nombre: body.nombre ?? '', telefono: body.telefono ?? null, edad: body.edad ? Number(body.edad) : null, antiguedad: body.antiguedad ? Number(body.antiguedad) : null, direccion: body.direccion ?? '', barrio: body.barrio ?? '',
       notas: body.notas ?? '', estado: 'confirmada', origen: 'manual', total: body.total ? Number(body.total) : null,
     });
     return json(res, res.ok ? 200 : 400);
@@ -168,7 +166,9 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
   if (p === '/cotizar' && req.method === 'POST') {
     const i = parseLocal(body.desde), f = parseLocal(body.hasta);
     if (i == null || f == null) return json({ error: 'Fechas inválidas' }, 400);
-    const c = cotizar(aj, i, f, body.barrio ?? '', body.modelo);
+    const conductor = { edad: body.edad === '' || body.edad == null ? null : Number(body.edad), antiguedad: body.antiguedad === '' || body.antiguedad == null ? null : Number(body.antiguedad) };
+    if (conductor.edad == null || conductor.antiguedad == null) return json({ error: 'Poné la edad y la antigüedad de la libreta: cambian el precio.' }, 400);
+    const c = cotizar(aj, i, f, body.barrio ?? '', body.modelo, conductor);
     if (!c) return json({ error: 'La devolución tiene que ser después de la entrega' }, 400);
     const aviso = problemaDias(aj, i, f);
     const disp = await disponibilidad(env, aj, fmtLocal(i), fmtLocal(f));
