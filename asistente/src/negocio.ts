@@ -36,6 +36,8 @@ export async function crearReserva(env: Env, n: NuevaReserva): Promise<{ ok: tru
     if (!d) return { ok: false, error: `Modelo desconocido: ${n.modelo}` };
     if (!d.libres.length) return { ok: false, error: `No hay ${d.nombre} libre en esas fechas.` };
     autoId = d.libres[0].id;
+  } else if (!(await autos(env)).some((a) => a.id === autoId)) {
+    return { ok: false, error: `No existe el auto ${autoId}. Usá los ids que da cotizar.` };
   } else if ((await ocupadas(env, ini, fin)).some((r) => r.auto_id === autoId)) {
     return { ok: false, error: 'Ese auto ya está ocupado en esas fechas.' };
   }

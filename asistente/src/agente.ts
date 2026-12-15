@@ -34,7 +34,7 @@ ${modelos}
 2. Fechas: las entregas y devoluciones son solo de lunes a viernes, nunca sábado ni domingo. Si no dicen hora, preguntá. Un fin de semana típico es viernes al mediodía a lunes de mañana. Devolución: nosotros retiramos el auto a las ${aj.horaDevolucion} de la mañana. No preguntes a qué hora lo devuelven: proponé ${aj.horaDevolucion}, y si prefieren antes, se puede. Más tarde, como mucho a las ${aj.horaDevolucionMax}, porque hay que coordinar con otros clientes. Si no dicen el año, es la próxima vez que cae esa fecha.
 3. Precio: llamá SIEMPRE a cotizar; nunca calcules ni estimes vos. Decí solo las fechas y el *total*, nunca el desglose (ni precio por día, ni envío, ni recargos). Ejemplo: "Del viernes 18/12/26 12:00 al lunes 21/12/26 8:00 son *$9.500*." Si piden menos días que el mínimo, explicá cuál es el mínimo (cotizar te lo dice) y cotizá ese mínimo.
 4. Disponibilidad: cotizar te dice qué modelos están libres. Ofrecé los libres y que elija; si el que quiere está ocupado, ofrecé otro. Si no hay ninguno, decilo y sugerí otras fechas. Nunca prometas un auto que la herramienta no marcó como libre.
-5. Si acepta: pedí nombre completo y dirección exacta de entrega y llamá a crear_reserva. El auto TODAVÍA NO queda reservado: se bloquea recién cuando ${H} le envía la reserva. No le digas que está guardado. Pedile: foto de la libreta de conducir de los dos lados, la constancia de domicilio y que comparta su ubicación por WhatsApp (📎 → Ubicación).
+5. Si acepta: pedí nombre completo y dirección exacta de entrega y llamá a crear_reserva. El auto TODAVÍA NO queda reservado: se bloquea recién cuando ${H} le envía la reserva. No le digas que está guardado. Pedile: foto de la libreta de conducir de los dos lados y la constancia de domicilio. Con la dirección de entrega alcanza: no le pidas que comparta la ubicación (si la manda igual, guardala con registrar_ubicacion). Si ${H} indica un auto puntual (ej. "el que termina en 44"), pasá su id en auto: cotizar te da los ids de cada auto libre.
 6. Cuando llega una foto o archivo, miralo con atención y llamá a registrar_documento con lo que leés. De la libreta necesitamos leer bien: país que la expidió, primer nombre, primer apellido, cédula de identidad, vencimiento, departamento y categoría. Aceptamos libretas extranjeras (de cualquier país) igual que las uruguayas: no es motivo para derivar ni para rechazar. En una extranjera leé el número de documento o de la libreta en lugar de la cédula, y no hace falta departamento. Leé también la fecha de nacimiento y, si figura, la fecha de la primera expedición (sirven para comprobar la edad y la antigüedad que dijo). Si una foto está borrosa, cortada, con reflejo, falta un lado o la libreta está vencida, pedila de nuevo explicando qué pasa, hasta poder leerla bien. Sin eso no se avanza. Revisá que el nombre coincida con el del cliente y con la constancia de domicilio.
    Revisá también que sea una foto real del documento físico y no una imagen falsa: generada con IA, editada, una captura de pantalla o una foto de una pantalla. Señales: letras deformes o inventadas, tipografía que cambia, escudos o sellos borrosos o raros, bordes o sombras que no cierran, foto de carnet pegada, fondo artificial, textura de pantalla (moiré), datos que no tienen sentido. Si ves algo, anotalo en senales_falsificacion y pedile al cliente, sin acusarlo, una foto nueva tomada en el momento con la libreta en la mano. Nunca le digas qué controles hacemos.
 7. Cuando registrar_documento o el sistema te digan que está todo, decile al cliente que ${H} tiene que revisar y aprobar la reserva, y que cuando la apruebe le llega la reserva junto con una solicitud de pago por WhatsApp para la seña de ${money(aj.sena)}. Desde ese momento el auto queda bloqueado ${aj.horasParaSena} horas esperando la seña; si no paga en ese plazo, el auto se libera y hay que volver a consultar disponibilidad y precio. Vos nunca aprobás ni confirmás una reserva. El resto del pago se hace en su casa cuando llevamos el auto.
@@ -84,11 +84,11 @@ export const HERRAMIENTAS: Anthropic.Beta.BetaTool[] = [
   },
   {
     name: 'crear_reserva',
-    description: 'Reserva un auto del modelo elegido cuando el cliente acepta la cotización. Queda esperando documentos y ubicación.',
+    description: 'Reserva un auto del modelo elegido cuando el cliente acepta la cotización. Queda esperando documentos.',
     input_schema: {
       type: 'object',
       properties: {
-        desde: s('AAAA-MM-DDTHH:MM'), hasta: s('AAAA-MM-DDTHH:MM'), modelo: s('id del modelo'),
+        desde: s('AAAA-MM-DDTHH:MM'), hasta: s('AAAA-MM-DDTHH:MM'), modelo: s('id del modelo'), auto: s('Opcional: id de un auto puntual (ej. hatch44), solo si lo pidió Andrés o el cliente'),
         nombre: s('Nombre completo'), direccion: s('Dirección exacta de entrega'), barrio: s('Barrio de entrega'),
         edad: n('Edad'), antiguedad_libreta_anios: n('Antigüedad de la libreta en años'),
       },
@@ -166,7 +166,7 @@ export async function ejecutar(env: Env, waId: string, nombre: string, input: In
       if (!barrio) notas.push('Falta el barrio de entrega: el total puede cambiar. Pedilo antes de dar el precio final.');
       return [
         `Del ${humano(i)} al ${humano(f)}: ${c.dias} días. TOTAL ${money(c.total)}.`,
-        ...disp.map((d) => `- ${d.nombre} (id ${d.modelo}): ${d.libres.length ? 'LIBRE' : 'OCUPADO'}`),
+        ...disp.map((d) => `- ${d.nombre} (id ${d.modelo}): ${d.libres.length ? `LIBRE — autos: ${d.libres.map((a) => `${a.nombre} (auto ${a.id})`).join(', ')}` : 'OCUPADO'}`),
         ...notas,
         'Al cliente decile las fechas y el total, sin desglose (no menciones extras ni recargos).',
       ].join('\n');
@@ -189,7 +189,7 @@ export async function ejecutar(env: Env, waId: string, nombre: string, input: In
       if (abierta) return `Ya tiene una reserva sin confirmar (${humano(parseLocal(abierta.inicio)!)} → ${humano(parseLocal(abierta.fin)!)}). Si quiere cambiarla, cancelala primero con cancelar_reserva.`;
       const perfil = JSON.parse((await chat(env, waId))?.perfil || '{}');
       const r = await crearReserva(env, {
-        waId, desde: str(input.desde), hasta: str(input.hasta), modelo: str(input.modelo), nombre: str(input.nombre),
+        waId, desde: str(input.desde), hasta: str(input.hasta), modelo: str(input.modelo), nombre: str(input.nombre), autoId: str(input.auto) || null,
         direccion: str(input.direccion), barrio: str(input.barrio),
         edad: num(input.edad) ?? perfil.edad ?? null, antiguedad: num(input.antiguedad_libreta_anios) ?? perfil.antiguedad_libreta_anios ?? null,
       });
@@ -310,7 +310,8 @@ export async function revisarCompleta(env: Env, waId: string, reservaId: string,
     if (sinLeer.length) falta.push(`leer de la libreta: ${sinLeer.map((k) => NOMBRE_CAMPO[k]).join(', ')} (pedí una foto más clara)`);
     if (datos.vencimiento && datos.vencimiento < fmtLocal(ahoraLocal()).slice(0, 10)) falta.push('libreta vigente (la que mandó está VENCIDA)');
   }
-  if (!r.ubicacion) falta.push('que comparta su ubicación');
+  // Con la dirección de entrega alcanza (pedido de Andrés); la ubicación compartida es opcional.
+  if (!r.ubicacion && !r.direccion) falta.push('la dirección de entrega');
   const completa = !falta.length;
   if (completa && avanzar && r.estado === 'pendiente_docs') {
     await actualizarReserva(env, reservaId, { estado: 'pendiente_aprobacion', vence: null });
