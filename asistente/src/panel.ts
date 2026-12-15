@@ -1,0 +1,121 @@
+// Panel para la dueña (se abre en el iPhone y se puede agregar a la pantalla de inicio).
+export const PANEL_HTML = /* html */ `<!DOCTYPE html>
+<html lang="es"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Evelando">
+<title>Evelando – Panel</title>
+<style>
+:root{--bg:#f4f4f2;--line:#e2e2de;--muted:#6b6b6b;--ok:#1f8a4c;--okbg:#e6f4ec;--warn:#b26a00;--warnbg:#fff3df;--bad:#c0392b;--badbg:#fdecea}
+*{box-sizing:border-box}html,body{overflow-x:hidden}body{margin:0;background:var(--bg);font:16px/1.4 -apple-system,system-ui,sans-serif;color:#111;padding-bottom:calc(70px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;background:#fff;border-bottom:1px solid var(--line);padding:calc(10px + env(safe-area-inset-top)) 14px 10px;display:flex;justify-content:space-between;align-items:center;z-index:5}
+header b{font-size:18px}main{max-width:680px;margin:0 auto;padding:12px}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav button{flex:1;border:0;background:none;padding:10px 0;font:inherit;font-size:12px;color:var(--muted)}nav button.on{color:#111;font-weight:700}
+nav .n{display:block;font-size:20px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
+.card h3{margin:0 0 6px;font-size:16px}.muted{color:var(--muted);font-size:14px}
+.badge{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;background:#eee}
+.ok{background:var(--okbg);color:var(--ok)}.warn{background:var(--warnbg);color:var(--warn)}.bad{background:var(--badbg);color:var(--bad)}
+.btn{border:1px solid #111;background:#111;color:#fff;font:inherit;font-weight:600;padding:10px 14px;border-radius:11px}
+.btn.s{background:#fff;color:#111}.btn.r{background:#fff;color:var(--bad);border-color:var(--bad)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.row>*{flex:1}
+input,select,textarea{width:100%;font:inherit;padding:10px;border:1px solid var(--line);border-radius:10px;background:#fafaf8}
+label{display:block;font-size:13px;color:var(--muted);margin:8px 0 3px}
+.docs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}.docs a{display:block;position:relative}
+.docs img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+.docs span{position:absolute;bottom:0;left:0;right:0;background:rgba(0,0,0,.6);color:#fff;font-size:11px;padding:2px 4px;border-radius:0 0 8px 8px}
+.msg{overflow-wrap:anywhere;padding:8px 10px;border-radius:12px;margin:4px 0;max-width:85%;white-space:pre-wrap;font-size:15px}
+.msg.cliente{background:#fff;border:1px solid var(--line)}.msg.bot{background:#dcf8c6;margin-left:auto}.msg.duena{background:#c6e3f8;margin-left:auto}
+.msg.sistema{background:#fff3df;font-size:13px;margin:4px auto}.msg small{display:block;color:var(--muted);font-size:11px}
+.pre{white-space:pre-wrap;background:#f0fdf4;border:1px solid #cdeed8;border-radius:10px;padding:10px;font-size:15px}
+.hidden{display:none}h2{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:18px 4px 8px}
+</style></head><body>
+<header><b>Evelando</b><span id="estado" class="badge"></span></header>
+<main id="main"><div class="card">Cargando…</div></main>
+<nav>
+ <button data-v="aprobar" class="on"><span class="n">✅</span>Aprobar</button>
+ <button data-v="reservas"><span class="n">📅</span>Reservas</button>
+ <button data-v="chats"><span class="n">💬</span>Chats</button>
+ <button data-v="cotizar"><span class="n">💲</span>Cotizar</button>
+ <button data-v="ajustes"><span class="n">⚙️</span>Ajustes</button>
+</nav>
+<script>
+const $=s=>document.querySelector(s);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=n=>'$'+Math.round(n||0).toLocaleString('es-UY').replace(/,/g,'.');
+const DIAS=['dom','lun','mar','mié','jue','vie','sáb'];
+const f=s=>{if(!s)return'';const d=new Date(s.slice(0,16)+':00Z');return DIAS[d.getUTCDay()]+' '+d.getUTCDate()+'/'+(d.getUTCMonth()+1)+' '+s.slice(11,16)};
+let K=new URLSearchParams(location.search).get('k')||localStorage.getItem('k');
+if(K){localStorage.setItem('k',K);history.replaceState(null,'','/panel')}
+let D=null,V='aprobar',chatAbierto=null;
+async function api(p,o={}){const r=await fetch('/api'+p,{...o,headers:{authorization:'Bearer '+K,'content-type':'application/json'},body:o.body?JSON.stringify(o.body):undefined});
+ const j=await r.json().catch(()=>({}));if(r.status===401){pedirClave();throw new Error('clave')}if(!r.ok&&j.error)alert(j.error);return j}
+function pedirClave(){$('#main').innerHTML='<div class="card"><h3>Ingresá la clave del panel</h3><input id="k" type="password"><div class="row"><button class="btn" onclick="K=document.getElementById(\\'k\\').value;localStorage.setItem(\\'k\\',K);cargar()">Entrar</button></div></div>'}
+async function cargar(){if(!K)return pedirClave();D=await api('/resumen');$('#estado').textContent=D.ajustes.botActivo?'Asistente activo':'Asistente apagado';$('#estado').className='badge '+(D.ajustes.botActivo?'ok':'bad');ver(V)}
+const auto=id=>D.autos.find(a=>a.id===id)?.nombre||id;
+const EST={pendiente_docs:['warn','Faltan documentos'],pendiente_aprobacion:['warn','Para aprobar'],confirmada:['ok','Confirmada'],cancelada:['','Cancelada'],rechazada:['bad','Rechazada']};
+const TIPO={libreta_frente:'Libreta frente',libreta_dorso:'Libreta dorso',constancia_domicilio:'Domicilio'};
+function tarjeta(r,acciones){const [c,t]=EST[r.estado]||['',r.estado];
+ return '<div class="card"><div style="display:flex;justify-content:space-between;gap:8px"><h3>'+esc(r.nombre||r.wa_id)+'</h3><b>'+money(r.total)+'</b></div>'+
+ '<div class="muted">'+esc(auto(r.auto_id))+' · '+f(r.inicio)+' → '+f(r.fin)+' · '+r.dias+' días</div>'+
+ '<div class="muted">'+esc([r.direccion,r.barrio].filter(Boolean).join(', '))+(r.edad?' · '+r.edad+' años':'')+(r.antiguedad!=null?' · libreta '+r.antiguedad+' años':'')+'</div>'+
+ (r.telefono?'<div class="muted"><a href="https://wa.me/'+esc(r.wa_id||r.telefono)+'">+'+esc(r.wa_id||r.telefono)+'</a></div>':'')+
+ '<div style="margin-top:6px"><span class="badge '+c+'">'+t+'</span>'+(r.faltan?.length?' <span class="muted">Falta: '+r.faltan.map(x=>TIPO[x]).join(', ')+'</span>':'')+'</div>'+
+ (r.docs?.length?'<div class="docs">'+r.docs.map(d=>{const dt=d.datos?JSON.parse(d.datos):{};return '<a href="/api/doc/'+d.id+'?k='+K+'" target="_blank">'+(d.mime.startsWith('image/')?'<img src="/api/doc/'+d.id+'?k='+K+'">':'<div class="card">📄 PDF</div>')+'<span>'+(TIPO[d.tipo]||'Otro')+(dt.vencimiento?' · vence '+esc(dt.vencimiento):'')+'</span></a>'}).join('')+'</div>':'')+
+ (r.docs?.some(d=>d.observaciones)?'<div class="muted">⚠️ '+r.docs.filter(d=>d.observaciones).map(d=>esc(d.observaciones)).join(' · ')+'</div>':'')+
+ (acciones?'<div class="row">'+acciones+'</div>':'')+'</div>'}
+function ver(v){V=v;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));({aprobar,reservas,chats,cotizar,ajustes})[v]();scrollTo(0,0)}
+function aprobar(){const pa=D.reservas.filter(r=>r.estado==='pendiente_aprobacion'),pd=D.reservas.filter(r=>r.estado==='pendiente_docs');
+ const atencion=D.chats.filter(c=>c.atencion);
+ $('#main').innerHTML=(atencion.length?'<h2>Te necesitan</h2>'+atencion.map(c=>'<div class="card" onclick="abrirChat(\\''+c.wa_id+'\\')"><h3>🙋 '+esc(c.nombre||c.wa_id)+'</h3><div class="muted">'+esc(c.atencion)+'</div></div>').join(''):'')+
+ '<h2>Para aprobar</h2>'+(pa.map(r=>tarjeta(r,'<button class="btn" onclick="ap(\\''+r.id+'\\')">Aprobar y enviar</button><button class="btn r" onclick="rech(\\''+r.id+'\\')">Rechazar</button>')).join('')||'<div class="muted">Nada para aprobar.</div>')+
+ '<h2>Esperando documentos</h2>'+(pd.map(r=>tarjeta(r,'<button class="btn s" onclick="cancelar(\\''+r.id+'\\')">Liberar auto</button>')).join('')||'<div class="muted">Ninguna.</div>')+
+ '<h2>Avisos</h2>'+(D.avisos.map(a=>'<div class="card muted"><small>'+f(a.ts)+'</small><br>'+esc(a.texto)+'</div>').join('')||'<div class="muted">Sin avisos.</div>')}
+async function ap(id){if(!confirm('¿Aprobar? Se le manda al cliente la reserva y el evento.'))return;const r=await api('/reservas/'+id+'/aprobar',{method:'POST'});
+ if(r.error){prompt('Copiá el texto y mandalo vos:',r.texto)}else alert('Confirmada y enviada ✓');cargar()}
+async function rech(id){const msg=prompt('Mensaje para el cliente (vacío para no mandar nada; podés escribirle vos desde WhatsApp):','');if(msg===null)return;
+ await api('/reservas/'+id+'/rechazar',{method:'POST',body:{mensaje:msg||undefined}});cargar()}
+async function cancelar(id){if(!confirm('¿Cancelar esta reserva y liberar el auto?'))return;await api('/reservas/'+id+'/cancelar',{method:'POST',body:{}});cargar()}
+async function copiarTexto(id){const r=await api('/reservas/'+id+'/texto',{method:'POST'});await navigator.clipboard.writeText(r.texto).catch(()=>prompt('Texto:',r.texto));alert('Copiado')}
+function reservas(){const act=D.reservas.filter(r=>r.estado==='confirmada').sort((a,b)=>a.inicio.localeCompare(b.inicio));
+ const hoy=D.ahora.slice(0,10);
+ const porAuto=D.autos.map(a=>{const rs=D.reservas.filter(r=>r.auto_id===a.id&&['confirmada','pendiente_aprobacion','pendiente_docs'].includes(r.estado)&&r.fin>=D.ahora);
+  return '<div class="card"><h3>'+esc(a.nombre)+'</h3>'+(rs.map(r=>'<div class="muted">'+(r.estado==='confirmada'?'●':'○')+' '+f(r.inicio)+' → '+f(r.fin)+' · '+esc(r.nombre)+'</div>').join('')||'<div class="muted">Libre</div>')+'</div>'}).join('');
+ $('#main').innerHTML='<h2>Por auto</h2>'+porAuto+'<h2>Confirmadas</h2>'+(act.map(r=>tarjeta(r,'<button class="btn s" onclick="copiarTexto(\\''+r.id+'\\')">Copiar texto</button><button class="btn r" onclick="cancelar(\\''+r.id+'\\')">Cancelar</button>')).join('')||'<div class="muted">Ninguna.</div>')+
+ '<h2>Nueva reserva manual</h2><div class="card"><label>Auto</label><select id="na">'+D.autos.map(a=>'<option value="'+a.id+'">'+esc(a.nombre)+'</option>').join('')+'</select>'+
+ '<label>Desde</label><input id="nd" type="datetime-local"><label>Hasta</label><input id="nh" type="datetime-local"><label>Nombre</label><input id="nn"><label>Teléfono</label><input id="nt" type="tel">'+
+ '<label>Dirección</label><input id="ndir"><label>Barrio</label><input id="nb"><label>Total (vacío = calcular)</label><input id="ntot" type="number">'+
+ '<div class="row"><button class="btn" onclick="nueva()">Guardar</button></div></div>'}
+async function nueva(){const g=i=>document.getElementById(i).value;const r=await api('/reservas',{method:'POST',body:{auto_id:g('na'),modelo:D.autos.find(a=>a.id===g('na')).modelo,desde:g('nd'),hasta:g('nh'),nombre:g('nn'),telefono:g('nt'),direccion:g('ndir'),barrio:g('nb'),total:g('ntot')||undefined}});
+ if(r.ok){alert('Guardada: '+money(r.reserva.total));cargar()}}
+function chats(){$('#main').innerHTML='<h2>Conversaciones</h2>'+D.chats.map(c=>{const p=c.pausado_hasta&&c.pausado_hasta>D.ahora;
+ return '<div class="card" onclick="abrirChat(\\''+c.wa_id+'\\')"><div style="display:flex;justify-content:space-between"><h3>'+esc(c.nombre||('+'+c.wa_id))+'</h3><span class="muted">'+f(c.ultimo)+'</span></div>'+
+ (p?'<span class="badge warn">Atendés vos</span> ':'<span class="badge ok">Asistente</span> ')+(c.atencion?'<span class="badge bad">'+esc(c.atencion)+'</span>':'')+'</div>'}).join('')}
+async function abrirChat(w){chatAbierto=w;V='chats';const r=await api('/chats/'+w+'/mensajes');const c=r.chat||{};const p=c.pausado_hasta&&c.pausado_hasta>D.ahora;
+ $('#main').innerHTML='<div class="card"><h3>'+esc(c.nombre||'+'+w)+'</h3><div class="muted"><a href="https://wa.me/'+w+'">Abrir en WhatsApp</a></div>'+
+ '<div class="row">'+(p?'<button class="btn" onclick="chatAccion(\\'reanudar\\')">Que siga el asistente</button>':'<button class="btn s" onclick="chatAccion(\\'pausar\\')">Lo atiendo yo</button>')+'</div></div>'+
+ r.mensajes.map(m=>'<div class="msg '+m.quien+'"><small>'+({cliente:'Cliente',bot:'Asistente',duena:'Vos',sistema:'Aviso'}[m.quien])+' · '+f(m.ts)+'</small>'+esc(m.texto)+'</div>').join('')+
+ '<div class="card" style="margin-top:10px"><textarea id="tx" rows="3" placeholder="Escribir como el negocio…"></textarea><div class="row"><button class="btn" onclick="enviar()">Enviar</button></div></div>';scrollTo(0,document.body.scrollHeight)}
+async function chatAccion(a){await api('/chats/'+chatAbierto+'/'+a,{method:'POST',body:{}});await cargar();abrirChat(chatAbierto)}
+async function enviar(){const t=$('#tx').value.trim();if(!t)return;await api('/chats/'+chatAbierto+'/enviar',{method:'POST',body:{texto:t}});abrirChat(chatAbierto)}
+function cotizar(){$('#main').innerHTML='<div class="card"><label>Barrio</label><input id="cb"><label>Desde</label><input id="cd" type="datetime-local"><label>Hasta</label><input id="ch" type="datetime-local">'+
+ '<div class="row"><button class="btn" onclick="cot()">Cotizar</button></div></div><div id="cr"></div>'}
+async function cot(){const r=await api('/cotizar',{method:'POST',body:{barrio:$('#cb').value,desde:$('#cd').value,hasta:$('#ch').value}});if(r.error)return;
+ $('#cr').innerHTML='<div class="card"><h3>'+money(r.total)+' · '+r.dias+' días</h3><div class="pre">'+esc(r.texto)+'</div><div class="row"><button class="btn s" onclick="navigator.clipboard.writeText('+esc(JSON.stringify(r.texto))+')">Copiar</button></div>'+
+ r.disponibilidad.map(d=>'<div class="muted">'+esc(d.nombre)+': '+(d.libres.length?'<span class="badge ok">'+d.libres.length+' libre(s)</span>':'<span class="badge bad">ocupado</span>')+'</div>').join('')+'</div>'}
+function ajustes(){const a=D.ajustes;$('#main').innerHTML='<div class="card"><h3>Asistente</h3><div class="row"><button class="btn '+(a.botActivo?'r':'')+'" onclick="guardar({botActivo:'+(!a.botActivo)+'})">'+(a.botActivo?'Apagar asistente':'Encender asistente')+'</button></div></div>'+
+ '<div class="card"><h3>Calendario del iPhone</h3><div class="muted">Ajustes → Calendario → Cuentas → Agregar cuenta → Otra → Agregar calendario suscrito, y pegá este link:</div><div class="pre" style="word-break:break-all">'+esc(D.calUrl)+'</div><div class="row"><button class="btn s" onclick="navigator.clipboard.writeText(D.calUrl);alert(\\'Copiado\\')">Copiar link</button></div></div>'+
+ '<div class="card"><h3>Precios y reglas</h3><label>Precio por día</label><input id="a1" type="number" value="'+a.precioDia+'"><label>Lavado + entrega + retiro</label><input id="a2" type="number" value="'+a.envio+'">'+
+ '<label>Mínimo de días</label><input id="a3" type="number" value="'+a.minDias+'"><label>Envío gratis desde (días)</label><input id="a4" type="number" value="'+a.diasEnvioGratis+'">'+
+ '<label>Edad mínima (vacío = sin mínimo)</label><input id="a5" type="number" value="'+(a.edadMinima??'')+'"><label>Antigüedad mínima de libreta en años (vacío = sin mínimo)</label><input id="a6" type="number" value="'+(a.antiguedadMinimaAnios??'')+'">'+
+ '<label>Lo que el asistente tiene que saber (seña, combustible, horarios…)</label><textarea id="a7" rows="4">'+esc(a.infoExtra)+'</textarea>'+
+ '<label>Texto de la reserva</label><textarea id="a8" rows="10">'+esc(a.plantillaReserva)+'</textarea><div class="muted">Campos: {nombre} {modelo} {desde} {hasta} {dias} {total} {direccion} {barrio}</div>'+
+ '<div class="row"><button class="btn" onclick="guardarForm()">Guardar</button></div></div>'+
+ '<div class="card"><h3>Avanzado</h3><div class="muted">Fechas especiales, barrios con recargo, modelos (JSON)</div><textarea id="aj" rows="12" style="font-family:monospace;font-size:12px">'+esc(JSON.stringify({especiales:a.especiales,recargoLejos:a.recargoLejos,barriosNoLlegamos:a.barriosNoLlegamos,modelos:a.modelos,horasParaDocumentos:a.horasParaDocumentos,pausaHorasSiIntervengo:a.pausaHorasSiIntervengo,toleranciaHoras:a.toleranciaHoras},null,1))+'</textarea>'+
+ '<div class="row"><button class="btn s" onclick="guardarJson()">Guardar avanzado</button></div></div>'}
+async function guardar(o){await api('/ajustes',{method:'PUT',body:o});await cargar();ver('ajustes')}
+function guardarForm(){const n=i=>{const v=document.getElementById(i).value;return v===''?null:Number(v)};
+ guardar({precioDia:n('a1'),envio:n('a2'),minDias:n('a3'),diasEnvioGratis:n('a4'),edadMinima:n('a5'),antiguedadMinimaAnios:n('a6'),infoExtra:$('#a7').value,plantillaReserva:$('#a8').value})}
+function guardarJson(){try{guardar(JSON.parse($('#aj').value))}catch(e){alert('JSON inválido: '+e.message)}}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>ver(b.dataset.v));
+cargar();setInterval(()=>{if(V!=='chats'&&V!=='ajustes'&&V!=='cotizar')cargar()},60000);
+</script></body></html>`;
