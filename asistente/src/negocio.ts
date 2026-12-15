@@ -196,11 +196,12 @@ export async function guardarDocumento(env: Env, waId: string, bytes: ArrayBuffe
 }
 
 /** Andrés aprueba: el cliente recibe la reserva, los datos para la seña y el evento de calendario. */
-export async function aprobar(env: Env, id: string): Promise<{ ok: boolean; error?: string; texto: string; wa?: string | null }> {
+export async function aprobar(env: Env, id: string, igual = false): Promise<{ ok: boolean; error?: string; texto: string; wa?: string | null }> {
   const aj = await leerAjustes(env);
   const r = await reserva(env, id);
   if (!r) return { ok: false, error: 'No existe', texto: '' };
-  if (r.estado !== 'pendiente_aprobacion') return { ok: false, error: `No se puede aprobar: la reserva está en estado ${r.estado}.`, texto: '' };
+  // "Aprobar igual": Andrés decide aprobar aunque falten documentos o la ubicación.
+  if (r.estado !== 'pendiente_aprobacion' && !(igual && r.estado === 'pendiente_docs')) return { ok: false, error: `No se puede aprobar: la reserva está en estado ${r.estado}.`, texto: '' };
   const a = await asegurarAuto(env, r);
   if (!a.ok) return { ok: false, error: a.error, texto: '' };
   r.auto_id = a.autoId;
