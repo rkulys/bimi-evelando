@@ -65,23 +65,30 @@ export const AJUSTES_DEFAULT: Ajustes = {
   antiguedadMinimaAnios: null,
   pausaHorasSiIntervengo: 12,
   avisoMin: 15,
-  infoExtra: 'Entregamos y retiramos el auto en el domicilio del cliente en Montevideo. El precio incluye lavado, entrega y retiro. Se reserva con una seña que se paga con la solicitud de pago de WhatsApp; el resto se paga en efectivo o transferencia cuando llevamos el auto.',
-  plantillaReserva: `✅ *RESERVA APROBADA*
+  infoExtra: 'Entregamos y retiramos el auto en el domicilio del cliente en Montevideo. El precio incluye lavado, entrega y retiro. Se reserva con una seña que se paga con la solicitud de pago de WhatsApp; el resto se paga en efectivo o transferencia cuando llevamos el auto. Alquilamos sin depósito: se firma un contrato y un vale al entregar el auto; sin eso el alquiler no se concreta. Los peajes ($220 cada uno) se pagan el día de la devolución, en efectivo o por transferencia. La nafta se devuelve en la misma medida aproximada en que se entregó.',
+  plantillaReserva: `> Reserva de auto:
+{fechas}
+{modelo} {total} (al llegar)
 
-👤 Cliente: {nombre}
-🚗 Auto: {modelo}
+{nombre}
+{direccion}
+{cedula}
+{libreta}
+FechaNac.: {nacimiento}
 
-📍 Entrega: {desde}
-📍 Devolución: {hasta}
-🏠 Dirección: {direccion}, {barrio}
+Envío y retiro a domicilio
+> Para confirmarla te mando ahora una *solicitud de pago* por WhatsApp para la seña de *{sena}*. Tenés *{horasSena} horas* para pagarla; después el auto se libera. El resto ({resto}) lo pagás al llegar.
 
-🗓️ Días: {dias}
-💰 Total: {total}
+> Los peajes se pagan el mismo día de devolución, efectivo o por transferencia a $220 cada peaje y nos manda el comprobante por acá.
 
-Para confirmarla te mando ahora una *solicitud de pago* por WhatsApp para la seña de *{sena}*. Tenés *{horasSena} horas* para pagarla; después el auto se libera.
+> Alquilamos sin depósito, por lo que en caso de deuda recurrimos al vale firmado al momento del contrato. Sin firma de contrato y vale, el alquiler NO se concreta. La nafta debe estar en la misma medida aprox que cuando se le dejó.
 
-El resto ({resto}) lo pagás cuando te llevamos el auto.
-Te avisamos 15 minutos antes de llegar. ¡Gracias por elegirnos!`,
+Cuenta verificada por Meta, brindándote seguridad en todas las interacciones. Nunca escribimos de otro número ¡ojo las estafas! Escribimos del 098098098 o como excepción, desde el 099099099. Nunca desde otro. Jamás.
+
+Andrés
+Don Andrés Rent a Car
+098 098 098
+http://instagram.com/donandresrentacar`,
 };
 
 export function mezclar(guardado: Partial<Ajustes> | null): Ajustes {
