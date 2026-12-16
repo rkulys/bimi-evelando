@@ -19,7 +19,8 @@ const igual = (a: string, b: string) => a.length === b.length && crypto.subtle.t
 
 function chatStub(env: Env, waId: string) {
   return env.CHAT.get(env.CHAT.idFromName(waId)) as unknown as {
-    recibir(ev: unknown): Promise<void>; reiniciar(): Promise<void>; enviado(waId: string, texto: string): Promise<void>;
+    recibir(ev: unknown): Promise<void>; reiniciar(): Promise<void>;
+    exportar(): Promise<{ historial: string[]; notas: string[]; meta: [string, string][] }>; importar(d: { historial: string[]; notas: string[]; meta: [string, string][] }): Promise<void>; enviado(waId: string, texto: string): Promise<void>;
     borrador(waId: string, texto: string, docs: { id: string; url: string; mime: string }[], capturas?: string[]): Promise<{ texto?: string; derivado?: boolean; error?: string }>;
   };
 }
@@ -237,6 +238,26 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
         barrio: r.barrio, total: r.total, pagado: r.pagado ?? 0, pago_nota: r.pago_nota ?? '', estado: r.estado, ...d, ajuste };
     });
     return json({ desde, hasta, totales: tot, filas });
+  }
+  if ((m = /^\/chats\/(\w+)\/numero$/.exec(p)) && req.method === 'POST') {
+    // Muda el chat (mensajes, reservas, documentos y memoria del asistente) a otro número.
+    const viejo = m[1];
+    let nuevo = String(body.numero ?? '').replace(/\D/g, '');
+    if (/^09\d{7}$/.test(nuevo)) nuevo = '598' + nuevo.slice(1); else if (/^9\d{7}$/.test(nuevo)) nuevo = '598' + nuevo;
+    if (!/^\d{8,15}$/.test(nuevo)) return json({ error: 'Número inválido. Ej: 099 123 456 o +34 600 123 456' }, 400);
+    if (nuevo === viejo) return json({ ok: true, wa: nuevo });
+    if (await chat(env, nuevo)) return json({ error: 'Ya hay un chat con ese número.' }, 409);
+    await env.DB.batch([
+      env.DB.prepare(`UPDATE chats SET wa_id=?2 WHERE wa_id=?1`).bind(viejo, nuevo),
+      env.DB.prepare(`UPDATE mensajes SET wa_id=?2 WHERE wa_id=?1`).bind(viejo, nuevo),
+      env.DB.prepare(`UPDATE reservas SET telefono=?2 WHERE wa_id=?1 AND (telefono IS NULL OR telefono=?1)`).bind(viejo, nuevo),
+      env.DB.prepare(`UPDATE reservas SET wa_id=?2 WHERE wa_id=?1`).bind(viejo, nuevo),
+      env.DB.prepare(`UPDATE documentos SET wa_id=?2 WHERE wa_id=?1`).bind(viejo, nuevo),
+    ]);
+    const datos = await chatStub(env, viejo).exportar();
+    await chatStub(env, nuevo).importar(datos);
+    await chatStub(env, viejo).reiniciar();
+    return json({ ok: true, wa: nuevo });
   }
   if ((m = /^\/chats\/(\w+)\/nombre$/.exec(p)) && req.method === 'POST') {
     const nombre = String(body.nombre ?? '').trim().slice(0, 120);
