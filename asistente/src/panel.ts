@@ -6,9 +6,9 @@ export const PANEL_HTML = /* html */ `<!DOCTYPE html>
 <title>Don Andrés Rent a Car</title><link rel="icon" href="logo.png"><link rel="apple-touch-icon" href="logo.png">
 <style>
 :root{--bg:#f4f4f2;--line:#e2e2de;--muted:#6b6b6b;--ok:#1f8a4c;--okbg:#e6f4ec;--warn:#b26a00;--warnbg:#fff3df;--bad:#c0392b;--badbg:#fdecea}
-*{box-sizing:border-box}html,body{overflow-x:hidden}body{margin:0;background:var(--bg);font:16px/1.4 -apple-system,system-ui,sans-serif;color:#111;padding-bottom:calc(70px + env(safe-area-inset-bottom))}
+*{box-sizing:border-box}html,body{overflow-x:clip}body{margin:0;background:var(--bg);font:16px/1.4 -apple-system,system-ui,sans-serif;color:#111;padding-bottom:calc(70px + env(safe-area-inset-bottom))}
 header{position:sticky;top:0;background:#fff;border-bottom:1px solid var(--line);padding:calc(10px + env(safe-area-inset-top)) 14px 10px;display:flex;justify-content:space-between;align-items:center;z-index:5}
-header b{font-size:18px}main{max-width:680px;margin:0 auto;padding:12px}
+.chead{position:sticky;top:var(--hh,46px);z-index:4;box-shadow:0 4px 10px rgba(0,0,0,.06)}header b{font-size:18px}main{max-width:680px;margin:0 auto;padding:12px}
 nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:5}
 nav button{flex:1;border:0;background:none;padding:10px 0;font:inherit;font-size:12px;color:var(--muted)}nav button.on{color:#111;font-weight:700}
 nav .n{display:block;font-size:20px}
@@ -274,7 +274,7 @@ function chats(){$('#main').innerHTML='<h2>Conversaciones</h2>'+D.chats.map(c=>{
  return '<div class="card" onclick="abrirChat(\\''+c.wa_id+'\\')"><div style="display:flex;justify-content:space-between"><h3>'+esc(c.nombre||('+'+c.wa_id))+'</h3><span class="muted">'+f(c.ultimo)+'</span></div>'+
  (p?'<span class="badge warn">Atendés vos</span> ':'<span class="badge ok">Asistente</span> ')+(c.atencion?'<span class="badge bad">'+esc(c.atencion)+'</span>':'')+'</div>'}).join('')}
 async function abrirChat(w){chatAbierto=w;V='atender';window._enChat=true;subidos=[];capturas=[];const r=await api('/chats/'+w+'/mensajes');const c=r.chat||{};const p=c.pausado_hasta&&c.pausado_hasta>D.ahora;
- window._cn=c.nombre||'';$('#main').innerHTML='<div class="card"><h3>'+esc(c.nombre||'+'+w)+'</h3><div class="muted">+'+esc(w)+' · <a href="https://wa.me/'+w+'">Abrir en WhatsApp</a> · <a href="#" onclick="renombrar();return false">✏️ Cambiar nombre</a> · <a href="#" onclick="renumerar();return false">📱 Cambiar número</a></div>'+
+ window._cn=c.nombre||'';$('#main').innerHTML='<div class="card chead"><h3>'+esc(c.nombre||'+'+w)+'</h3><div class="muted">+'+esc(w)+' · <a href="https://wa.me/'+w+'">Abrir en WhatsApp</a> · <a href="#" onclick="renombrar();return false">✏️ Cambiar nombre</a> · <a href="#" onclick="renumerar();return false">📱 Cambiar número</a></div>'+
  (D.copiloto?(c.atencion?'<div class="row"><button class="btn s" onclick="chatAccion(\\'reanudar\\')">Marcar resuelto</button></div>':''):'<div class="row">'+(p?'<button class="btn" onclick="chatAccion(\\'reanudar\\')">Que siga el asistente</button>':'<button class="btn s" onclick="chatAccion(\\'pausar\\')">Lo atiendo yo</button>')+'</div>')+'</div>'+
  r.mensajes.map(m=>'<div class="msg '+m.quien+'"><small>'+({cliente:'Cliente',bot:'Asistente',duena:'Enviado',sistema:'Aviso'}[m.quien])+' · '+f(m.ts)+'</small>'+esc(m.texto)+'</div>').join('')+
  (D.copiloto?'<div class="card" style="margin-top:10px"><label>📷 Capturas de la conversación (así ve también lo que le dijiste vos)</label><input type="file" accept="image/*" multiple onchange="subirCap(this)"><div id="caps" class="muted" style="font-size:13px">En la compu podés pegarlas con Ctrl+V en el cuadro de abajo. Se borran solas a los 4 días.</div>'+
@@ -376,6 +376,7 @@ function guardarForm(){const n=i=>{const v=document.getElementById(i).value;retu
 function guardarSena(){const n=i=>Number(document.getElementById(i).value);
  guardar({horaDevolucion:$('#b9').value||'08:00',horaDevolucionMax:$('#b10').value||'09:00',sena:n('b1'),extraJovenPorDia:n('b2'),edadSinExtra:n('b3'),antiguedadSinExtra:n('b8'),horasParaSena:n('b4'),barriosCerca:$('#b5').value.split(',').map(x=>x.trim()).filter(Boolean),minDiasFiestas:n('b6'),nombreHumano:$('#b7').value.trim()||'Andrés',telefono:$('#b11').value.trim()})}
 function guardarJson(){try{guardar(JSON.parse($('#aj').value))}catch(e){alert('JSON inválido: '+e.message)}}
+const altoHead=()=>{const h=document.querySelector('header');if(h)document.documentElement.style.setProperty('--hh',h.offsetHeight+'px')};altoHead();addEventListener('resize',altoHead);
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{V=b.dataset.v;window._enChat=false;cargar()});
 document.addEventListener('input',e=>{if(e.target.closest&&e.target.closest('#main'))window._sucio=true});
 const refrescar=async()=>{if(window._sucio||window._enChat||!['aprobar','reservas','atender'].includes(V))return;
