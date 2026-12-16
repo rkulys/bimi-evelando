@@ -2,7 +2,7 @@
 export const PANEL_HTML = /* html */ `<!DOCTYPE html>
 <html lang="es"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Don Andrés">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="format-detection" content="telephone=no,date=no,address=no,email=no"><meta name="apple-mobile-web-app-title" content="Don Andrés">
 <title>Don Andrés Rent a Car</title><link rel="icon" href="logo.png"><link rel="apple-touch-icon" href="logo.png">
 <style>
 :root{--bg:#f4f4f2;--line:#e2e2de;--muted:#6b6b6b;--ok:#1f8a4c;--okbg:#e6f4ec;--warn:#b26a00;--warnbg:#fff3df;--bad:#c0392b;--badbg:#fdecea}
@@ -18,8 +18,10 @@ nav .n{display:block;font-size:20px}
 .ok{background:var(--okbg);color:var(--ok)}.warn{background:var(--warnbg);color:var(--warn)}.bad{background:var(--badbg);color:var(--bad)}
 .btn{border:1px solid #111;background:#111;color:#fff;font:inherit;font-weight:600;padding:10px 14px;border-radius:11px}
 .btn.s{background:#fff;color:#111}.btn.r{background:#fff;color:var(--bad);border-color:var(--bad)}
-.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.row>*{flex:1}
-input,select,textarea{width:100%;font:inherit;padding:10px;border:1px solid var(--line);border-radius:10px;background:#fafaf8}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.row>*{flex:1;min-width:0}
+input,select,textarea{width:100%;min-width:0;font:inherit;font-size:16px;padding:10px;border:1px solid var(--line);border-radius:10px;background:#fafaf8;color:#111}
+input[type=date],input[type=time],input[type=datetime-local]{-webkit-appearance:none;appearance:none;display:block;min-height:44px;text-align:left}
+input::-webkit-date-and-time-value{text-align:left}
 label{display:block;font-size:13px;color:var(--muted);margin:8px 0 3px}
 .docs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}.docs a{display:block;position:relative}
 .docs img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
@@ -31,16 +33,18 @@ label{display:block;font-size:13px;color:var(--muted);margin:8px 0 3px}
 .hidden{display:none}#modal{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9;display:flex;align-items:flex-end;justify-content:center}#modal>.card{width:100%;max-width:680px;max-height:90vh;overflow:auto;margin:0;border-radius:16px 16px 0 0;padding-bottom:calc(14px + env(safe-area-inset-bottom))}a.btn{display:inline-block;text-align:center;text-decoration:none}.alerta{background:var(--badbg);color:var(--bad);border-radius:10px;padding:8px 10px;margin-top:8px;font-size:14px}h2{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:18px 4px 8px}
 .i{display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;border-radius:50%;background:#e8e8e4;color:#555;font:600 11px/1 Georgia,serif;font-style:italic;cursor:pointer;margin-left:4px;vertical-align:1px}
 .hint{background:#f3f6ff;border:1px solid #dfe6fb;color:#334;border-radius:9px;padding:7px 9px;font-size:13px;margin:2px 0 6px}
-h2.sec{display:flex;justify-content:space-between;align-items:center;cursor:pointer;user-select:none;font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:#444;margin:18px 4px 8px}
-h2.sec .tg{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:8px;background:#fff;border:1px solid var(--line);font-size:18px;color:#333}
-.barra{display:flex;gap:8px;align-items:center;margin:2px 0 4px}.barra>*{white-space:nowrap}.barra select{width:auto;padding:7px 9px}.barra .btn{margin-left:auto;padding:8px 12px}
+h2.sec{display:flex;justify-content:space-between;align-items:center;cursor:pointer;user-select:none;-webkit-user-select:none;font-size:12.5px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:#777;margin:16px 4px 8px}
+h2.sec .tg{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:7px;background:#fff;border:1px solid var(--line);font-size:16px;font-weight:500;color:#555}
+.tag{display:inline-block;font-size:11px;font-weight:700;padding:1px 7px;border-radius:99px;margin-right:4px;vertical-align:1px}.tag.e{background:#e6f4ec;color:#1f8a4c}.tag.d{background:#e8f0fd;color:#2457b5}
+.libres{display:flex;flex-wrap:wrap;gap:6px}.libres span{background:#f7f7f4;border:1px solid var(--line);border-radius:99px;padding:5px 10px;font-size:13px}
+.barra{display:flex;gap:8px;align-items:center;margin:2px 0 4px}.barra>*{white-space:nowrap}.barra select{font-size:15px;min-height:40px}.barra select{width:auto;padding:7px 9px}.barra .btn{margin-left:auto;padding:8px 12px;font-size:15px}
 .fila{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid #f0f0ec;cursor:pointer}.fila:last-child{border-bottom:0}
-.fila .hora{font-weight:700;min-width:44px;font-variant-numeric:tabular-nums}.dia{font-size:12px;font-weight:700;color:#888;text-transform:uppercase;margin:10px 0 0;letter-spacing:.04em}
+.fila .hora{font-weight:700;min-width:46px;font-variant-numeric:tabular-nums;align-self:flex-start;padding-top:1px}.dia{font-size:12px;font-weight:700;color:#888;text-transform:uppercase;margin:10px 0 0;letter-spacing:.04em}
 .tira{position:relative;height:16px;border-radius:6px;margin:8px 0 2px;background:#f4f4f1 repeating-linear-gradient(90deg,transparent 0,transparent calc(23.33% - 1px),#ddd calc(23.33% - 1px),#ddd 23.33%)}
 .tira i{position:absolute;top:2px;bottom:2px;border-radius:4px;cursor:pointer}.tira i.c{background:#2fa463}.tira i.p{background:#f0a531}
 .kpi{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}.kpi div{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px}.kpi small{display:block;color:var(--muted);font-size:12px}.kpi b{font-size:17px}
 .barc{height:8px;border-radius:4px;background:#f0f0ec;margin:3px 0 9px;overflow:hidden}.barc i{display:block;height:100%;background:#111;border-radius:4px}
-.per{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}.per button{flex:1;padding:8px 6px;font-size:13px}
+.per{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px}.per button{padding:9px 6px;font-size:14px;white-space:nowrap}.per button.on{background:#111;color:#fff}
 .tiraeje{display:flex;justify-content:space-between;font-size:11px;color:#999}.ley{font-size:12px;color:#888}.ley b{display:inline-block;width:10px;height:10px;border-radius:3px;vertical-align:-1px;margin:0 3px 0 8px}
 </style></head><body>
 <header><b style="display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:15px;min-width:0;overflow:hidden;flex:1"><img src="logo.png" alt="" width="22" height="22"><span id="neg">Don Andrés Rent a Car</span> <span id="tel" style="font-weight:400;color:#666;font-size:13px">098 098 098</span></b><span id="estado" class="badge"></span></header>
@@ -138,23 +142,24 @@ let ORD=localStorage.getItem('ord')||'inicio';
 function cambiarOrden(v){ORD=v;localStorage.setItem('ord',v);reservas()}
 const ACT=['confirmada','pendiente_sena','pendiente_aprobacion','pendiente_docs'];
 function badgeR(r){const [c,t]=EST[r.estado]||['',r.estado];return '<span class="badge '+c+'">'+t+'</span>'}
-function pagoCorto(r){const p=r.pagado||0;return p?(p>=r.total?' · 💵 pago todo':' · 💵 pagó '+money(p)):''}
-function filaR(r){return '<div class="fila" onclick="verReserva(\\''+r.id+'\\')"><span style="flex:1;min-width:0"><b>'+esc(r.nombre||r.wa_id)+'</b> '+badgeR(r)+'<br><span class="muted">'+esc(auto(r.auto_id))+' · 🚗 '+f(r.inicio)+' → 🔙 '+f(r.fin)+pagoCorto(r)+'</span></span><b>'+money(r.total)+'</b></div>'}
+function pagoCorto(r){const p=r.pagado||0;return p?(p>=r.total?' · pagado ✓':' · pagó '+money(p)):''}
+function filaR(r){return '<div class="fila" onclick="verReserva(\\''+r.id+'\\')"><span style="flex:1;min-width:0"><b>'+esc(r.nombre||r.wa_id)+'</b> '+badgeR(r)+'<br><span class="muted">'+esc(auto(r.auto_id))+' · '+f(r.inicio)+' → '+f(r.fin)+pagoCorto(r)+'</span></span><b>'+money(r.total)+'</b></div>'}
 function agenda(act){const hoy=D.ahora.slice(0,10),lim=ms(hoy+'T00:00')+15*864e5,ev=[];
- act.forEach(r=>{if(r.inicio.slice(0,10)>=hoy&&ms(r.inicio)<lim)ev.push({t:r.inicio,tipo:'Entrega',ic:'🚗',r});if(r.fin.slice(0,10)>=hoy&&ms(r.fin)<lim)ev.push({t:r.fin,tipo:'Devolución',ic:'🔙',r})});
+ act.forEach(r=>{if(r.inicio.slice(0,10)>=hoy&&ms(r.inicio)<lim)ev.push({t:r.inicio,tipo:'Entrega',c:'e',r});if(r.fin.slice(0,10)>=hoy&&ms(r.fin)<lim)ev.push({t:r.fin,tipo:'Devolución',c:'d',r})});
  ev.sort((a,b)=>a.t.localeCompare(b.t));if(!ev.length)return '<div class="muted">Nada en los próximos 14 días.</div>';
  let dia='',h='';ev.forEach(e=>{const d=e.t.slice(0,10);if(d!==dia){dia=d;h+='<div class="dia">'+nomDia(d)+'</div>'}
-  h+='<div class="fila" onclick="verReserva(\\''+e.r.id+'\\')"><span class="hora">'+e.t.slice(11,16)+'</span><span style="flex:1;min-width:0">'+e.ic+' <b>'+e.tipo+'</b> · '+esc(e.r.nombre||e.r.wa_id)+'<br><span class="muted">'+esc(auto(e.r.auto_id))+(e.r.direccion?' · '+esc([e.r.direccion,e.r.barrio].filter(Boolean).join(', ')):'')+'</span></span>'+(e.r.estado==='confirmada'?'':badgeR(e.r))+'</div>'});
+  h+='<div class="fila" onclick="verReserva(\\''+e.r.id+'\\')"><span class="hora">'+e.t.slice(11,16)+'</span><span style="flex:1;min-width:0"><span class="tag '+e.c+'">'+e.tipo+'</span><b>'+esc(e.r.nombre||e.r.wa_id)+'</b><br><span class="muted">'+esc(auto(e.r.auto_id))+(e.r.direccion?' · '+esc([e.r.direccion,e.r.barrio].filter(Boolean).join(', ')):'')+'</span>'+(e.r.estado==='confirmada'?'':'<div style="margin-top:3px">'+badgeR(e.r)+'</div>')+'</span></div>'});
  return '<div class="card" style="padding:4px 14px 8px">'+h+'</div>'}
 function tira(rs){const t0=ms(D.ahora.slice(0,10)+'T00:00'),span=30*864e5;
  return '<div class="tira">'+rs.map(r=>{const a=Math.max(0,(ms(r.inicio)-t0)/span*100),b=Math.min(100,(ms(r.fin)-t0)/span*100);if(b<=0||a>=100)return '';
-  return '<i class="'+(r.estado==='confirmada'?'c':'p')+'" style="left:'+a.toFixed(2)+'%;width:'+Math.max(1.5,b-a).toFixed(2)+'%" title="'+esc(r.nombre||'')+'" onclick="verReserva(\\''+r.id+'\\')"></i>'}).join('')+'</div><div class="tiraeje"><span>hoy</span><span>+1 sem</span><span>+2</span><span>+3</span><span>+30 días</span></div>'}
+  return '<i class="'+(r.estado==='confirmada'?'c':'p')+'" style="left:'+a.toFixed(2)+'%;width:'+Math.max(1.5,b-a).toFixed(2)+'%" title="'+esc(r.nombre||'')+'" onclick="verReserva(\\''+r.id+'\\')"></i>'}).join('')+'</div><div class="tiraeje"><span>hoy</span><span>1 sem</span><span>2 sem</span><span>3 sem</span><span>30 días</span></div>'}
 function reservas(){const cmp=(a,b)=>a[ORD].localeCompare(b[ORD]);
  const act=D.reservas.filter(r=>ACT.includes(r.estado)&&r.fin>=D.ahora).sort(cmp);
  const otras=D.reservas.filter(r=>!act.includes(r)).sort((a,b)=>b.inicio.localeCompare(a.inicio));
- const porAuto='<div class="ley"><b style="background:#2fa463"></b>confirmada<b style="background:#f0a531"></b>pendiente · próximos 30 días</div>'+D.autos.map(a=>{const rs=act.filter(r=>r.auto_id===a.id);
-  return '<div class="card"><div style="display:flex;justify-content:space-between"><h3>'+esc(a.nombre)+'</h3>'+(rs.length?'<span class="muted">'+rs.length+' reserva'+(rs.length>1?'s':'')+'</span>':'<span class="badge ok">Libre</span>')+'</div>'+tira(rs)+
-  rs.map(filaR).join('')+'</div>'}).join('');
+ const ocup=D.autos.filter(a=>act.some(r=>r.auto_id===a.id)),lib=D.autos.filter(a=>!ocup.includes(a));
+ const porAuto=(ocup.length?'<div class="ley" style="margin:0 4px 6px"><b style="background:#2fa463;margin-left:0"></b>confirmada<b style="background:#f0a531"></b>pendiente · próximos 30 días</div>':'')+ocup.map(a=>{const rs=act.filter(r=>r.auto_id===a.id);
+  return '<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><h3>'+esc(a.nombre)+'</h3><span class="muted">'+rs.length+' reserva'+(rs.length>1?'s':'')+'</span></div>'+tira(rs)+
+  rs.map(filaR).join('')+'</div>'}).join('')+(lib.length?'<div class="card"><div class="muted" style="margin-bottom:8px">Sin reservas</div><div class="libres">'+lib.map(a=>'<span>'+esc(a.nombre)+'</span>').join('')+'</div></div>':'');
  $('#main').innerHTML='<div class="barra"><span class="muted">Ordenar por</span><select onchange="cambiarOrden(this.value)"><option value="inicio"'+(ORD==='inicio'?' selected':'')+'>Fecha de entrega</option><option value="fin"'+(ORD==='fin'?' selected':'')+'>Fecha de devolución</option></select><button class="btn" onclick="abrirNueva()">＋ Nueva</button></div>'+
   sec('agenda','Próximos 14 días',agenda(act))+
   sec('autos','Por auto',porAuto)+
@@ -164,7 +169,8 @@ function reservas(){const cmp=(a,b)=>a[ORD].localeCompare(b[ORD]);
   L('Desde',HI.desde)+'<input id="nd" type="datetime-local">'+L('Hasta',HI.hasta)+'<input id="nh" type="datetime-local">'+L('Nombre',HI.nombre)+'<input id="nn">'+L('Teléfono',HI.tel)+'<input id="nt" type="tel" placeholder="099 123 456">'+
   L('Edad',HI.edad)+'<input id="ne" type="number">'+L('Años de libreta',HI.lib)+'<input id="nl" type="number">'+
   L('Dirección',HI.dir)+'<input id="ndir">'+L('Barrio',HI.barrio)+'<input id="nb">'+L('Total (vacío = calcular)',HI.total)+'<input id="ntot" type="number">'+
-  '<div class="row"><button class="btn" onclick="nueva()">Guardar</button></div></div>',false)}
+  '<div class="row"><button class="btn" onclick="nueva()">Guardar</button></div></div>',false);nuevaFechas()}
+function nuevaFechas(){const t0=ms(D.ahora.slice(0,10)+'T00:00'),nd=$('#nd'),nh=$('#nh');if(nd&&!nd.value)nd.value=iso(new Date(t0+864e5))+'T11:30';if(nh&&!nh.value)nh.value=iso(new Date(t0+4*864e5))+'T'+(D.ajustes.horaDevolucion||'08:00')}
 function abrirNueva(){localStorage.setItem('sec_nueva','1');reservas();document.getElementById('s_nueva').scrollIntoView({behavior:'smooth'})}
 async function nueva(){const g=i=>document.getElementById(i).value;const r=await api('/reservas',{method:'POST',body:{auto_id:g('na'),modelo:D.autos.find(a=>a.id===g('na')).modelo,desde:g('nd'),hasta:g('nh'),nombre:g('nn'),telefono:g('nt'),edad:g('ne'),antiguedad:g('nl'),direccion:g('ndir'),barrio:g('nb'),total:g('ntot')||undefined}});
  if(r.ok){alert('Guardada: '+money(r.reserva.total));cargar()}}
@@ -197,7 +203,8 @@ async function enviar(){const t=$('#tx').value.trim();if(!t)return;await api('/c
 function cotizar(){$('#main').innerHTML='<div class="card">'+L('Edad','Edad del conductor. Hace falta: si es joven paga un extra por día.')+'<input id="ce" type="number">'+L('Años de libreta','Antigüedad de la libreta. Hace falta: si es nueva paga un extra por día.')+'<input id="ca" type="number">'+L('Barrio de entrega',HI.barrio)+'<input id="cb">'+
  L('Desde','Día y hora de entrega. Por defecto 11:30.')+'<div class="row" style="margin:0"><input id="cd" type="date" style="flex:2"><input id="cdh" type="time" value="11:30" style="flex:1"></div>'+
  L('Hasta','Día y hora de devolución. Por defecto '+esc(D.ajustes.horaDevolucion||'08:00')+'.')+'<div class="row" style="margin:0"><input id="ch" type="date" style="flex:2"><input id="chh" type="time" value="'+esc(D.ajustes.horaDevolucion||'08:00')+'" style="flex:1"></div>'+
- '<div class="row"><button class="btn" onclick="cot()">Cotizar</button></div></div><div id="cr"></div>'+sec('hist','Últimas cotizaciones','<div id="hist" class="muted">Cargando…</div>');historial()}
+ '<div class="row"><button class="btn" onclick="cot()">Cotizar</button></div></div><div id="cr"></div>'+sec('hist','Últimas cotizaciones','<div id="hist" class="muted">Cargando…</div>');
+ const t0=ms(D.ahora.slice(0,10)+'T00:00');$('#cd').value=iso(new Date(t0+864e5));$('#ch').value=iso(new Date(t0+4*864e5));historial()}
 async function historial(){const r=await api('/cotizaciones');const l=r.cotizaciones||[];
  $('#hist').innerHTML=l.length?l.map((c,i)=>'<div class="card" style="cursor:pointer" onclick="repetir('+i+')"><div style="display:flex;justify-content:space-between"><b>'+f(c.desde)+' → '+f(c.hasta)+'</b><b>'+money(c.total)+'</b></div><div class="muted">'+c.dias+' días · '+esc(c.barrio||'sin barrio')+' · '+(c.edad??'?')+' años · libreta '+(c.antiguedad??'?')+' · '+esc(c.quien)+' · '+f(c.ts)+'</div></div>').join(''):'Todavía no hay.';window._hist=l}
 function repetir(i){const c=window._hist[i];$('#ce').value=c.edad??'';$('#ca').value=c.antiguedad??'';$('#cb').value=c.barrio||'';$('#cd').value=c.desde.slice(0,10);$('#cdh').value=c.desde.slice(11,16);$('#ch').value=c.hasta.slice(0,10);$('#chh').value=c.hasta.slice(11,16);scrollTo(0,0)}
@@ -239,25 +246,26 @@ function ajustes(){const a=D.ajustes;$('#main').innerHTML=(D.copiloto?'':'<div c
  sec('aj4','Avanzado','<div class="card"><div class="muted">Fechas especiales, barrios con recargo, modelos (JSON). Tocá solo si sabés lo que hacés.</div><textarea id="aj" rows="12" style="font-family:monospace;font-size:12px">'+esc(JSON.stringify({especiales:a.especiales,recargoLejos:a.recargoLejos,barriosNoLlegamos:a.barriosNoLlegamos,modelos:a.modelos,pausaHorasSiIntervengo:a.pausaHorasSiIntervengo,toleranciaHoras:a.toleranciaHoras},null,1))+'</textarea>'+
  '<div class="row"><button class="btn s" onclick="guardarJson()">Guardar avanzado</button></div></div>',false)}
 const iso=d=>d.toISOString().slice(0,10);
-function periodo(t){localStorage.setItem('per',t);const h=new Date(D.ahora.slice(0,10)+'T00:00:00Z'),y=h.getUTCFullYear(),m=h.getUTCMonth();let a,b;
+function periodo(t){localStorage.setItem('per',t);document.querySelectorAll('.per button').forEach(b=>b.classList.toggle('on',b.dataset.p===t));const h=new Date(D.ahora.slice(0,10)+'T00:00:00Z'),y=h.getUTCFullYear(),m=h.getUTCMonth();let a,b;
  if(t==='semana'){const dw=(h.getUTCDay()+6)%7;a=new Date(h-dw*864e5);b=new Date(+a+6*864e5)}
  else if(t==='mes'){a=new Date(Date.UTC(y,m,1));b=new Date(Date.UTC(y,m+1,0))}
  else if(t==='mesant'){a=new Date(Date.UTC(y,m-1,1));b=new Date(Date.UTC(y,m,0))}
  else{const ty=m>=6?y:y-1;a=new Date(Date.UTC(ty,11,1));b=new Date(Date.UTC(ty+1,2,31))}
  $('#cd1').value=iso(a);$('#cd2').value=iso(b);calcCuentas()}
+function marcarPer(){document.querySelectorAll('.per button').forEach(b=>b.classList.remove('on'))}
 function cuentas(){const per=localStorage.getItem('per')||'mes';
- $('#main').innerHTML='<div class="card"><div class="per"><button class="btn s" onclick="periodo(\\'semana\\')">Esta semana</button><button class="btn s" onclick="periodo(\\'mes\\')">Este mes</button><button class="btn s" onclick="periodo(\\'mesant\\')">Mes pasado</button><button class="btn s" onclick="periodo(\\'temp\\')">Temporada</button></div>'+
- '<div class="row" style="margin:0"><div>'+L('Desde','Se cuentan las reservas cuya entrega cae entre estas dos fechas. Temporada = 1/12 al 31/3.')+'<input id="cd1" type="date" onchange="calcCuentas()"></div><div><label>Hasta</label><input id="cd2" type="date" onchange="calcCuentas()"></div></div></div><div id="cres"></div>';periodo(per)}
-const CONC=[['alquiler','Alquiler (días)','Precio por día × días cobrados, con fechas especiales.'],['envio','Lavado, entrega y retiro','El monto fijo. Es $0 cuando el envío es gratis (7 días o más cerca de Pocitos).'],['lejos','Envío a barrio lejos','Recargo por barrios lejos.'],['extra','Extra joven / libreta nueva','Extra por día a conductores jóvenes o con poca antigüedad de libreta.'],['ajustes','Ajustes de precio','Diferencia cuando pusiste un total a mano (descuento si es negativo).']];
+ $('#main').innerHTML='<div class="card"><div class="per"><button class="btn s" data-p="semana" onclick="periodo(this.dataset.p)">Esta semana</button><button class="btn s" data-p="mes" onclick="periodo(this.dataset.p)">Este mes</button><button class="btn s" data-p="mesant" onclick="periodo(this.dataset.p)">Mes pasado</button><button class="btn s" data-p="temp" onclick="periodo(this.dataset.p)">Temporada</button></div>'+
+ '<div class="row" style="margin:0"><div>'+L('Desde','Se cuentan las reservas cuya entrega cae entre estas dos fechas. Temporada = 1/12 al 31/3.')+'<input id="cd1" type="date" onchange="marcarPer();calcCuentas()"></div><div><label>Hasta</label><input id="cd2" type="date" onchange="marcarPer();calcCuentas()"></div></div></div><div id="cres"></div>';periodo(per)}
+const CONC=[['alquiler','Alquiler (días)','Lo cobrado por los días: el total de cada reserva menos envío y extras. Si acordaste otro precio, se refleja acá.'],['envio','Lavado, entrega y retiro','El monto fijo. Es $0 cuando el envío es gratis (7 días o más cerca de Pocitos).'],['lejos','Envío a barrio lejos','Recargo por barrios lejos.'],['extra','Extra joven / libreta nueva','Extra por día a conductores jóvenes o con poca antigüedad de libreta.'],['ajustes','Descuentos','Cuando el total que pusiste a mano no alcanza ni para cubrir el envío y los extras.']];
 async function calcCuentas(){const d1=$('#cd1').value,d2=$('#cd2').value;if(!d1||!d2)return;
  const r=await api('/cuentas?desde='+d1+'&hasta='+d2);const t=r.totales;window._cu=r;
  const max=Math.max(1,...CONC.map(c=>Math.abs(t[c[0]])));
  $('#cres').innerHTML='<div class="kpi"><div><small>Facturado</small><b>'+money(t.total)+'</b></div><div><small>Cobrado</small><b style="color:var(--ok)">'+money(t.cobrado)+'</b></div><div><small>Falta cobrar</small><b style="color:'+(t.total-t.cobrado>0?'var(--warn)':'inherit')+'">'+money(t.total-t.cobrado)+'</b></div></div>'+
  '<div class="card"><h3>Por concepto<span class="i" onclick="this.parentNode.nextElementSibling.classList.toggle(\\'hidden\\')">i</span></h3><div class="hint hidden">Lo facturado, separado por concepto. '+t.reservas+' reservas, '+t.dias+' días alquilados. Cuentan las reservas confirmadas o con algún pago.</div>'+
- CONC.map(([k,n,h])=>'<div style="display:flex;justify-content:space-between"><span>'+n+'<span class="i" onclick="this.parentNode.parentNode.nextElementSibling.classList.toggle(\\'hidden\\')">i</span></span><b>'+money(t[k])+'</b></div><div class="hint hidden">'+h+'</div><div class="barc"><i style="width:'+(Math.abs(t[k])/max*100).toFixed(1)+'%'+(t[k]<0?';background:var(--bad)':'')+'"></i></div>').join('')+
+ CONC.filter(([k])=>k!=='ajustes'||t.ajustes).map(([k,n,h])=>'<div style="display:flex;justify-content:space-between"><span>'+n+'<span class="i" onclick="this.parentNode.parentNode.nextElementSibling.classList.toggle(\\'hidden\\')">i</span></span><b>'+money(t[k])+'</b></div><div class="hint hidden">'+h+'</div><div class="barc"><i style="width:'+(Math.abs(t[k])/max*100).toFixed(1)+'%'+(t[k]<0?';background:var(--bad)':'')+'"></i></div>').join('')+
  '<div class="row"><button class="btn" onclick="copiarCuentas()">Copiar resumen</button><button class="btn s" onclick="csvCuentas()">Descargar Excel</button></div></div>'+
  sec('cdet','Reservas del período ('+r.filas.length+')',r.filas.length?'<div class="card" style="padding:4px 14px">'+r.filas.map(x=>'<div class="fila" onclick="verReserva(\\''+x.id+'\\')"><span style="flex:1;min-width:0"><b>'+esc(x.nombre||'')+'</b><br><span class="muted">'+esc(x.auto)+' · '+f(x.inicio)+' · '+x.dias+' días'+(x.pago_nota?' · '+esc(x.pago_nota):'')+'</span></span><span style="text-align:right"><b>'+money(x.total)+'</b><br><span class="muted">'+(x.pagado>=x.total?'pagado':'cobrado '+money(x.pagado))+'</span></span></div>').join('')+'</div>':'<div class="muted">No hay reservas en estas fechas.</div>',false)}
-function copiarCuentas(){const r=window._cu,t=r.totales;const tx='Cuentas '+r.desde+' a '+r.hasta+'\\n'+t.reservas+' reservas · '+t.dias+' días\\nFacturado: '+money(t.total)+'\\nCobrado: '+money(t.cobrado)+'\\nFalta cobrar: '+money(t.total-t.cobrado)+'\\n\\n'+CONC.map(c=>c[1]+': '+money(t[c[0]])).join('\\n');
+function copiarCuentas(){const r=window._cu,t=r.totales;const tx='Cuentas '+r.desde+' a '+r.hasta+'\\n'+t.reservas+' reservas · '+t.dias+' días\\nFacturado: '+money(t.total)+'\\nCobrado: '+money(t.cobrado)+'\\nFalta cobrar: '+money(t.total-t.cobrado)+'\\n\\n'+CONC.filter(c=>c[0]!=='ajustes'||t.ajustes).map(c=>c[1]+': '+money(t[c[0]])).join('\\n');
  navigator.clipboard.writeText(tx).then(()=>alert('Copiado'),()=>prompt('Resumen:',tx))}
 function csvCuentas(){const r=window._cu;const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
  const filas=[['Cliente','Auto','Entrega','Devolución','Días','Barrio','Alquiler','Envío','Envío lejos','Extra joven/libreta','Ajuste','Total','Cobrado','Pago','Estado']].concat(r.filas.map(x=>[x.nombre,x.auto,x.inicio.replace('T',' '),x.fin.replace('T',' '),x.dias,x.barrio,x.alquiler,x.envio,x.lejos,x.extra,x.ajuste,x.total,x.pagado,x.pago_nota,x.estado]));
