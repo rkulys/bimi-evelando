@@ -17,6 +17,12 @@ const json = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8' } });
 const igual = (a: string, b: string) => a.length === b.length && crypto.subtle.timingSafeEqual(new TextEncoder().encode(a), new TextEncoder().encode(b));
 
+/** Datos de libreta cargados a mano: solo estos campos, como texto. */
+function libretaDe(x: unknown): Record<string, string> {
+  const o = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>, r: Record<string, string> = {};
+  for (const k of ['cedula', 'departamento', 'pais', 'categoria', 'vencimiento', 'fecha_nacimiento']) if (o[k]) r[k] = String(o[k]).trim().slice(0, 60);
+  return r;
+}
 function chatStub(env: Env, waId: string) {
   return env.CHAT.get(env.CHAT.idFromName(waId)) as unknown as {
     recibir(ev: unknown): Promise<void>; reiniciar(): Promise<void>;
@@ -196,6 +202,7 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
       desde: body.desde, hasta: body.hasta, modelo: body.modelo, autoId: body.auto_id || null,
       nombre: body.nombre ?? '', telefono: body.telefono ?? null, edad: body.edad ? Number(body.edad) : null, antiguedad: body.antiguedad ? Number(body.antiguedad) : null, direccion: body.direccion ?? '', barrio: body.barrio ?? '',
       notas: body.notas ?? '', estado: 'confirmada', origen: 'manual', total: body.total ? Number(body.total) : null,
+      libreta: libretaDe(body.libreta), sena: body.sena === '' || body.sena == null ? null : Number(body.sena),
     });
     return json(res, res.ok ? 200 : 400);
   }
@@ -210,12 +217,15 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
     const choca = (await ocupadas(env, fmtLocal(i), fmtLocal(f), r.id)).find((x) => x.auto_id === autoId);
     if (choca) return json({ error: `Ese auto ya está ocupado en esas fechas (${choca.nombre ?? ''}).` }, 400);
     const barrio = String(body.barrio ?? r.barrio ?? '');
-    const c = cotizar(aj, i, f, barrio, a.modelo, { edad: r.edad, antiguedad: r.antiguedad })!;
+    const edad = body.edad === undefined ? r.edad : body.edad === '' || body.edad == null ? null : Number(body.edad);
+    const c = cotizar(aj, i, f, barrio, a.modelo, { edad, antiguedad: r.antiguedad })!;
     const total = body.total === '' || body.total == null ? c.total : Number(body.total);
     await actualizarReserva(env, r.id, {
       auto_id: autoId, inicio: fmtLocal(i), fin: fmtLocal(f), dias: c.dias, total, barrio,
       nombre: String(body.nombre ?? r.nombre ?? ''), telefono: String(body.telefono ?? r.telefono ?? '') || null,
-      direccion: String(body.direccion ?? r.direccion ?? ''), notas: String(body.notas ?? r.notas ?? ''),
+      direccion: String(body.direccion ?? r.direccion ?? ''), notas: String(body.notas ?? r.notas ?? ''), edad,
+      ...(body.libreta ? { libreta: JSON.stringify(libretaDe(body.libreta)) } : {}),
+      ...(body.sena !== undefined ? { sena: body.sena === '' || body.sena == null ? null : Number(body.sena) } : {}),
     });
     return json({ ok: true, reserva: await reserva(env, r.id) });
   }
