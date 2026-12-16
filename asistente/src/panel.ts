@@ -47,6 +47,12 @@ const f=s=>{if(!s)return'';const d=new Date(s.slice(0,16)+':00Z');return DIAS[d.
 let K=new URLSearchParams(location.search).get('k')||localStorage.getItem('k');
 if(K){localStorage.setItem('k',K);history.replaceState(null,'',B+'/panel')}
 let D=null,V='atender',chatAbierto=null,subidos=[];
+// Filtro de días (lo elige Andrés; queda guardado en este navegador). 0 = todos.
+let DV=+(localStorage.getItem('dv')??7);
+function reciente(t){if(!DV||!t)return true;return (new Date(D.ahora+'Z')-new Date(String(t).slice(0,16)+'Z'))/864e5<=DV}
+function selDias(){return '<select onchange="cambiarDias(this.value)" style="width:auto;margin:0 0 10px">'+[[3,'Últimos 3 días'],[7,'Últimos 7 días'],[15,'Últimos 15 días'],[30,'Últimos 30 días'],[0,'Todos']].map(([v,t])=>'<option value="'+v+'"'+(v===DV?' selected':'')+'>'+t+'</option>').join('')+'</select>'}
+function cambiarDias(v){DV=+v;localStorage.setItem('dv',DV);ver(V)}
+function ocultos(n){return n?'<div class="muted">'+n+' más antiguos ocultos por el filtro de días.</div>':''}
 async function api(p,o={}){const r=await fetch(B+'/api'+p,{...o,headers:{authorization:'Bearer '+K,'content-type':'application/json'},body:o.body?JSON.stringify(o.body):undefined});
  const j=await r.json().catch(()=>({}));if(r.status===401){pedirClave();throw new Error('clave')}if(!r.ok&&j.error)alert(j.error);return j}
 function pedirClave(){$('#main').innerHTML='<div class="card"><h3>Ingresá la clave del panel</h3><input id="k" type="password"><div class="row"><button class="btn" onclick="K=document.getElementById(\\'k\\').value;localStorage.setItem(\\'k\\',K);cargar()">Entrar</button></div></div>'}
@@ -77,13 +83,13 @@ function tarjeta(r,acciones){const [c,t]=EST[r.estado]||['',r.estado];
  (r.autoOcupado?'<div class="alerta">🚫 El auto de esta reserva ya no está libre en esas fechas (se reservó para otro cliente).</div>':'')+alertas(r)+(r.docs?.some(d=>d.observaciones)?'<div class="muted">⚠️ '+r.docs.filter(d=>d.observaciones).map(d=>esc(d.observaciones)).join(' · ')+'</div>':'')+
  (acciones?'<div class="row">'+acciones+'</div>':'')+'</div>'}
 function ver(v){V=v;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));({atender,aprobar,reservas,chats,cotizar,ajustes})[v]();scrollTo(0,0)}
-function aprobar(){const pa=D.reservas.filter(r=>r.estado==='pendiente_aprobacion'),pd=D.reservas.filter(r=>r.estado==='pendiente_docs'),ps=D.reservas.filter(r=>r.estado==='pendiente_sena'),pv=D.reservas.filter(r=>r.estado==='vencida');
+function aprobar(){const pa=D.reservas.filter(r=>r.estado==='pendiente_aprobacion'),pdTodas=D.reservas.filter(r=>r.estado==='pendiente_docs'),pd=pdTodas.filter(r=>reciente(r.actualizado)),ps=D.reservas.filter(r=>r.estado==='pendiente_sena'),pv=D.reservas.filter(r=>r.estado==='vencida');
  const atencion=D.chats.filter(c=>c.atencion);
  $('#main').innerHTML=(atencion.length?'<h2>Te necesitan</h2>'+atencion.map(c=>'<div class="card" onclick="abrirChat(\\''+c.wa_id+'\\')"><h3>🙋 '+esc(c.nombre||c.wa_id)+'</h3><div class="muted">'+esc(c.atencion)+'</div></div>').join(''):'')+
  '<h2>Para aprobar</h2>'+(pa.map(r=>tarjeta(r,'<button class="btn" onclick="ap(\\''+r.id+'\\')">Aprobar y enviar</button><button class="btn r" onclick="rech(\\''+r.id+'\\')">Rechazar</button>')).join('')||'<div class="muted">Nada para aprobar.</div>')+
  '<h2>Esperando seña</h2>'+(ps.map(r=>tarjeta(r,'<button class="btn" onclick="sena(\\''+r.id+'\\')">Seña recibida</button><button class="btn s" onclick="cancelar(\\''+r.id+'\\')">Liberar auto</button>')).join('')||'<div class="muted">Ninguna.</div>')+
  (pv.length?'<h2>Seña vencida (auto liberado)</h2>'+pv.map(r=>tarjeta(r,'<button class="btn s" onclick="sena(\\''+r.id+'\\')">Pagó igual</button><button class="btn r" onclick="cancelar(\\''+r.id+'\\')">Descartar</button>')).join(''):'')+
- '<h2>Esperando documentos</h2>'+(pd.map(r=>tarjeta(r,'<button class="btn" onclick="ap(\\''+r.id+'\\',1)">Aprobar igual</button><button class="btn s" onclick="cancelar(\\''+r.id+'\\')">Descartar</button>')).join('')||'<div class="muted">Ninguna.</div>')+
+ '<h2>Esperando documentos</h2>'+selDias()+ocultos(pdTodas.length-pd.length)+(pd.map(r=>tarjeta(r,'<button class="btn" onclick="ap(\\''+r.id+'\\',1)">Aprobar igual</button><button class="btn s" onclick="cancelar(\\''+r.id+'\\')">Descartar</button>')).join('')||'<div class="muted">Ninguna.</div>')+
  '<h2>Avisos</h2>'+(D.avisos.map(a=>'<div class="card muted"><small>'+f(a.ts)+'</small><br>'+esc(a.texto)+'</div>').join('')||'<div class="muted">Sin avisos.</div>')}
 async function ap(id,igual){if(!confirm(igual?'Todavía le faltan cosas (mirá la tarjeta). ¿Aprobar igual?':'¿Aprobar? El cliente recibe la reserva y los datos para la seña.'))return;const r=await api('/reservas/'+id+'/aprobar'+(igual?'?igual=1':''),{method:'POST'});
  const w=D.reservas.find(x=>x.id===id)?.wa_id;if(r.texto&&(r.wa||r.error))mostrarEnvio('Mandale la reserva y después la SOLICITUD DE PAGO de la seña (📎 → Pago en WhatsApp). Desde ahora corren las '+D.ajustes.horasParaSena+' horas.',r.texto,r.wa,w);else if(r.ok)alert('Aprobada y enviada ✓');cargar()}
@@ -107,7 +113,7 @@ async function nueva(){const g=i=>document.getElementById(i).value;const r=await
 function tel(s){let d=String(s||'').replace(/\\D/g,'');if(/^09\\d{7}$/.test(d))d='598'+d.slice(1);else if(/^9\\d{7}$/.test(d))d='598'+d;return d}
 function atender(){$('#main').innerHTML='<div class="card"><h3>Atender un cliente</h3><label>Celular del cliente</label><input id="at" type="tel" placeholder="099 123 456">'+
  '<label>Nombre (opcional)</label><input id="an"><div class="row"><button class="btn" onclick="nuevoChat()">Abrir</button></div></div>'+
- '<h2>Recientes</h2><input id="busca" placeholder="Buscar por nombre o número" oninput="filtrarChats(this.value)" style="margin-bottom:10px">'+D.chats.map(c=>'<div class="card chat" data-q="'+esc(((c.nombre||'')+' '+c.wa_id).toLowerCase())+'" onclick="abrirChat(\\''+c.wa_id+'\\')"><div style="display:flex;justify-content:space-between"><h3>'+esc(c.nombre||('+'+c.wa_id))+'</h3><span class="muted">'+f(c.ultimo)+'</span></div>'+(c.atencion?'<span class="badge bad">'+esc(c.atencion)+'</span>':'')+'</div>').join('')}
+ '<h2>Recientes</h2>'+selDias()+'<input id="busca" placeholder="Buscar por nombre o número" oninput="filtrarChats(this.value)" style="margin-bottom:10px">'+ocultos(D.chats.filter(c=>!reciente(c.ultimo)).length)+D.chats.filter(c=>reciente(c.ultimo)).map(c=>'<div class="card chat" data-q="'+esc(((c.nombre||'')+' '+c.wa_id).toLowerCase())+'" onclick="abrirChat(\\''+c.wa_id+'\\')"><div style="display:flex;justify-content:space-between"><h3>'+esc(c.nombre||('+'+c.wa_id))+'</h3><span class="muted">'+f(c.ultimo)+'</span></div>'+(c.atencion?'<span class="badge bad">'+esc(c.atencion)+'</span>':'')+'</div>').join('')}
 function filtrarChats(q){q=q.toLowerCase().replace(/^0/,'').replace(/\\s/g,'');document.querySelectorAll('.card.chat').forEach(e=>{e.style.display=!q||e.dataset.q.replace(/\\s/g,'').includes(q)?'':'none'})}
 function nuevoChat(){const w=tel($('#at').value);if(w.length<8)return alert('Revisá el número');chatAbierto=w;window._nombre=$('#an').value;abrirChat(w)}
 async function subir(input){const w=chatAbierto;for(const file of input.files){$('#subs').insertAdjacentHTML('beforeend','<div class="muted">Subiendo '+esc(file.name)+'…</div>');
