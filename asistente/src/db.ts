@@ -31,6 +31,7 @@ export interface Reserva {
   inicio: string; fin: string; dias: number; total: number; recargo: number; ubicacion: string | null;
   estado: 'pendiente_docs' | 'pendiente_aprobacion' | 'pendiente_sena' | 'confirmada' | 'vencida' | 'cancelada' | 'rechazada';
   notas: string; vence: string | null; origen: string; creado: string; actualizado: string;
+  pagado: number | null; pago_nota: string | null;
 }
 export interface Documento {
   id: string; wa_id: string; reserva_id: string | null; r2_key: string; mime: string;
@@ -93,7 +94,7 @@ export async function insertarReserva(env: Env, r: Reserva) {
   ).run();
 }
 const CAMPOS = ['auto_id', 'nombre', 'telefono', 'edad', 'antiguedad', 'direccion', 'barrio', 'inicio', 'fin', 'dias',
-  'total', 'recargo', 'estado', 'notas', 'vence', 'ubicacion'] as const;
+  'total', 'recargo', 'estado', 'notas', 'vence', 'ubicacion', 'pagado', 'pago_nota'] as const;
 export async function actualizarReserva(env: Env, id: string, cambios: Partial<Reserva>) {
   const keys = CAMPOS.filter((k) => k in cambios);
   if (!keys.length) return;

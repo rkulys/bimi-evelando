@@ -49,7 +49,7 @@ export async function crearReserva(env: Env, n: NuevaReserva): Promise<{ ok: tru
     edad: n.edad ?? null, antiguedad: n.antiguedad ?? null, direccion: n.direccion, barrio: n.barrio,
     inicio: ini, fin, dias: c.dias, total: n.total ?? c.total, recargo: c.recargo, ubicacion: null,
     estado: n.estado ?? 'pendiente_docs', notas: n.notas ?? '',
-    vence: null, // sin plazo hasta que Andrés envía la reserva
+    vence: null, pagado: 0, pago_nota: '', // sin plazo hasta que Andrés envía la reserva
     origen: n.origen ?? 'bot', creado: ahora, actualizado: ahora,
   };
   await insertarReserva(env, r);
@@ -227,6 +227,24 @@ export async function aprobar(env: Env, id: string, igual = false): Promise<{ ok
 }
 
 /** Andrés verificó la transferencia de la seña: la reserva queda confirmada. */
+/** Registra lo cobrado. Si estaba pendiente y pagó algo, queda confirmada (sin mensaje al cliente). */
+export async function registrarPago(env: Env, id: string, monto: number, nota: string): Promise<{ ok: boolean; error?: string }> {
+  const r = await reserva(env, id);
+  if (!r) return { ok: false, error: 'No existe' };
+  if (!Number.isFinite(monto) || monto < 0) return { ok: false, error: 'Monto inválido' };
+  const cambios: Partial<Reserva> = { pagado: Math.round(monto), pago_nota: nota.trim() };
+  if (monto > 0 && ['pendiente_docs', 'pendiente_aprobacion', 'pendiente_sena', 'vencida'].includes(r.estado)) {
+    if (r.estado === 'vencida') {
+      const a = await asegurarAuto(env, r);
+      if (!a.ok) return { ok: false, error: a.error };
+      cambios.auto_id = a.autoId;
+    }
+    cambios.estado = 'confirmada'; cambios.vence = null;
+  }
+  await actualizarReserva(env, id, cambios);
+  return { ok: true };
+}
+
 export async function senaRecibida(env: Env, id: string): Promise<{ ok: boolean; error?: string; texto?: string; wa?: string | null }> {
   const r = await reserva(env, id);
   if (!r) return { ok: false, error: 'No existe' };
@@ -237,7 +255,8 @@ export async function senaRecibida(env: Env, id: string): Promise<{ ok: boolean;
     if (!a.ok) return { ok: false, error: `${a.error} Ofrecele otro auto o cambiar la reserva; si no acepta, se le devuelve la seña.` };
     r.auto_id = a.autoId;
   }
-  await actualizarReserva(env, id, { auto_id: r.auto_id, estado: 'confirmada', vence: null });
+  const aj = await leerAjustes(env);
+  await actualizarReserva(env, id, { auto_id: r.auto_id, estado: 'confirmada', vence: null, pagado: Math.max(r.pagado ?? 0, aj.sena), pago_nota: r.pago_nota || 'Seña' });
   const texto = `¡Recibimos la seña! 🙌 Tu reserva quedó *confirmada*: ${humano(parseLocal(r.inicio)!)} en ${[r.direccion, r.barrio].filter(Boolean).join(', ')}. Te avisamos 15 minutos antes de llegar.`;
   if (enCopiloto(env) || !r.wa_id) return { ok: true, texto, wa: linkWa(r.wa_id, texto) };
   try { await enviarTexto(env, r.wa_id, texto); await log(env, r.wa_id, 'bot', texto); return { ok: true }; }
