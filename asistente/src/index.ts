@@ -128,7 +128,7 @@ async function servirDoc(env: Env, id: string) {
 async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Promise<Response> {
   const p = url.pathname.slice(4); // sin "/api"
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const body: Record<string, any> = (req.method === 'POST' || req.method === 'PUT') && !p.endsWith('/subir') ? await req.json<Record<string, any>>().catch(() => ({})) : {};
+  const body: Record<string, any> = (req.method === 'POST' || req.method === 'PUT') && !/\/(subir|captura)$/.test(p) ? await req.json<Record<string, any>>().catch(() => ({})) : {};
   const aj = await leerAjustes(env);
   let m: RegExpExecArray | null;
 
