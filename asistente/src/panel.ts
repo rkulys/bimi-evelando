@@ -334,6 +334,9 @@ function guardarSena(){const n=i=>Number(document.getElementById(i).value);
 function guardarJson(){try{guardar(JSON.parse($('#aj').value))}catch(e){alert('JSON inválido: '+e.message)}}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{V=b.dataset.v;window._enChat=false;cargar()});
 document.addEventListener('input',e=>{if(e.target.closest&&e.target.closest('#main'))window._sucio=true});
-const refrescar=()=>{if(window._sucio||window._enChat)return;if(['aprobar','reservas'].includes(V)||(V==='atender'&&!window._enChat))cargar()};
+const refrescar=async()=>{if(window._sucio||window._enChat||!['aprobar','reservas','atender'].includes(V))return;
+ // Lo escrito en los campos y la posición de la pantalla se conservan al refrescar.
+ const campos=[...document.querySelectorAll('#main input[id],#main textarea[id],#main select[id]')].filter(e=>e.type!=='file').map(e=>[e.id,e.value]),y=scrollY;
+ await cargar();for(const [id,v] of campos){const e=document.getElementById(id);if(e&&v!=='')e.value=v}scrollTo(0,y)};
 cargar();setInterval(refrescar,60000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refrescar()});
 </script></body></html>`;
