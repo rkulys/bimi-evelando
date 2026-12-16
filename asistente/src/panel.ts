@@ -139,7 +139,7 @@ function tarjeta(r,acciones){const [c,t]=EST[r.estado]||['',r.estado];
  (r.docs?.length?'<div class="docs">'+r.docs.map(d=>{const dt=d.datos?JSON.parse(d.datos):{};return '<a href="'+B+'/api/doc/'+d.id+'?k='+K+'" target="_blank">'+(d.mime.startsWith('image/')?'<img src="'+B+'/api/doc/'+d.id+'?k='+K+'">':'<div class="card">📄 PDF</div>')+'<span>'+(d.alertas?'⚠️ ':'')+(TIPO[d.tipo]||'No válido')+(dt.vencimiento?' · vence '+esc(dt.vencimiento):'')+'</span></a>'}).join('')+'</div>':'')+
  (r.autoOcupado?'<div class="alerta">🚫 El auto de esta reserva ya no está libre en esas fechas (se reservó para otro cliente).</div>':'')+alertas(r)+(r.docs?.some(d=>d.observaciones)?'<div class="muted">⚠️ '+r.docs.filter(d=>d.observaciones).map(d=>esc(d.observaciones)).join(' · ')+'</div>':'')+
  (acciones?'<div class="row">'+acciones+'</div>':'')+'</div>'}
-function ver(v){V=v;window._enChat=false;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));({atender,aprobar,reservas,chats,cotizar,cuentas,ajustes})[v]();scrollTo(0,0)}
+function ver(v){V=v;window._enChat=false;window._sucio=false;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));({atender,aprobar,reservas,chats,cotizar,cuentas,ajustes})[v]();scrollTo(0,0)}
 function aprobar(){const pa=D.reservas.filter(r=>r.estado==='pendiente_aprobacion'),pdTodas=D.reservas.filter(r=>r.estado==='pendiente_docs'),pd=pdTodas.filter(r=>reciente(r.actualizado)),ps=D.reservas.filter(r=>r.estado==='pendiente_sena'),pv=D.reservas.filter(r=>r.estado==='vencida');
  const atencion=D.chats.filter(c=>c.atencion);
  $('#main').innerHTML=(atencion.length?sec('nec','🙋 Te necesitan ('+atencion.length+')',atencion.map(c=>'<div class="card" onclick="abrirChat(\\''+c.wa_id+'\\')"><h3>🙋 '+esc(c.nombre||c.wa_id)+'</h3><div class="muted">'+esc(c.atencion)+'</div></div>').join('')):'')+
@@ -193,8 +193,8 @@ async function armarPegada(){const t=$('#npeg').value.trim();if(!t)return alert(
  try{const r=await api('/reservas/leer',{method:'POST',body:{texto:t}});if(!r.ok)return;const x=r.reserva,put=(i,v)=>{if(v!=null&&v!=='')$('#'+i).value=v};
   put('nd',x.desde);put('nh',x.hasta);put('nn',x.nombre);put('nt',x.telefonos);put('ne',x.edad);put('nl',x.antiguedad);put('ndir',x.direccion);put('nb',x.barrio);put('ntot',x.total);put('nno',x.notas);
   let a=x.auto_id;if(!a&&x.modelo){const m=x.modelo.toLowerCase(),c=D.autos.filter(z=>z.nombre.toLowerCase().includes(m));a=(c.find(z=>libreEn(z.id,$('#nd').value,$('#nh').value))||c[0]||{}).id}
-  if(a)$('#na').value=a;const falta=[!x.desde&&'desde',!x.hasta&&'hasta',!a&&'auto',x.edad==null&&'edad',x.antiguedad==null&&'años de libreta',!x.barrio&&'barrio'].filter(Boolean);
-  alert('Listo. Revisá los datos'+(falta.length?' y completá: '+falta.join(', '):'')+'.')}finally{b.disabled=false;b.textContent='✨ Armar'}}
+  if(a)$('#na').value=a;const falta=[!x.desde&&'desde',!x.hasta&&'hasta',!a&&'auto',x.edad==null&&'edad',!x.barrio&&'barrio'].filter(Boolean);
+  alert('Listo. Revisá los datos'+(x.barrio&&x.barrio_deducido?' (el barrio '+x.barrio+' lo saqué de la dirección)':'')+(falta.length?' y completá: '+falta.join(', '):'')+'.')}finally{b.disabled=false;b.textContent='✨ Armar'}}
 function nuevaFechas(){const t0=ms(D.ahora.slice(0,10)+'T00:00'),nd=$('#nd'),nh=$('#nh');if(nd&&!nd.value)nd.value=iso(new Date(t0+864e5))+'T11:30';if(nh&&!nh.value)nh.value=iso(new Date(t0+4*864e5))+'T'+(D.ajustes.horaDevolucion||'08:00')}
 function abrirNueva(){localStorage.setItem('sec_nueva','1');reservas();document.getElementById('s_nueva').scrollIntoView({behavior:'smooth'})}
 async function nueva(){const g=i=>document.getElementById(i).value;const r=await api('/reservas',{method:'POST',body:{auto_id:g('na'),modelo:D.autos.find(a=>a.id===g('na')).modelo,desde:g('nd'),hasta:g('nh'),nombre:g('nn'),telefono:g('nt'),edad:g('ne'),antiguedad:g('nl'),direccion:g('ndir'),barrio:g('nb'),total:g('ntot')||undefined,notas:g('nno')}});
@@ -269,7 +269,7 @@ function verReserva(id){const r=D.reservas.find(x=>x.id===id);if(!r)return alert
  L('Dirección',HI.dir)+'<input id="edir" value="'+v('direccion')+'">'+L('Barrio',HI.barrio)+'<input id="eb" value="'+v('barrio')+'">'+
  L('Total (vacío = recalcular)',HI.total)+'<input id="etot" type="number" value="'+v('total')+'">'+L('Notas',HI.notas)+'<textarea id="eno" rows="3">'+v('notas')+'</textarea>'+
  '<div class="row"><button class="btn" onclick="guardarReserva(window._rid)">Guardar cambios</button><button class="btn s" onclick="copiarTexto(window._rid)">Copiar texto</button></div></div>',false)+
- (ACT.includes(r.estado)?'<div class="row" style="margin:14px 0"><button class="btn r" onclick="cancelarVer(window._rid)">Cancelar reserva</button></div>':'');window._rid=id;scrollTo(0,0);cargarQR()}
+ (ACT.includes(r.estado)?'<div class="row" style="margin:14px 0"><button class="btn r" onclick="cancelarVer(window._rid)">Cancelar reserva</button></div>':'');window._rid=id;window._enChat=true;scrollTo(0,0);cargarQR()}
 async function cancelarVer(id){if(!confirm('¿Cancelar esta reserva y liberar el auto?'))return;await api('/reservas/'+id+'/cancelar',{method:'POST',body:{}});await cargar();ver('reservas')}
 function pagoTodo(id){const r=D.reservas.find(x=>x.id===id);$('#pm').value=r.total;guardarPago(id)}
 async function guardarPago(id){const r=await api('/reservas/'+id+'/pago',{method:'POST',body:{monto:$('#pm').value||0,nota:$('#pn').value}});if(r.ok){await cargar();verReserva(id)}else alert(r.error||'No se pudo guardar')}
@@ -327,6 +327,7 @@ function guardarSena(){const n=i=>Number(document.getElementById(i).value);
  guardar({horaDevolucion:$('#b9').value||'08:00',horaDevolucionMax:$('#b10').value||'09:00',sena:n('b1'),extraJovenPorDia:n('b2'),edadSinExtra:n('b3'),antiguedadSinExtra:n('b8'),horasParaSena:n('b4'),barriosCerca:$('#b5').value.split(',').map(x=>x.trim()).filter(Boolean),minDiasFiestas:n('b6'),nombreHumano:$('#b7').value.trim()||'Andrés',telefono:$('#b11').value.trim()})}
 function guardarJson(){try{guardar(JSON.parse($('#aj').value))}catch(e){alert('JSON inválido: '+e.message)}}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{V=b.dataset.v;window._enChat=false;cargar()});
-const refrescar=()=>{if(['aprobar','reservas'].includes(V)||(V==='atender'&&!window._enChat))cargar()};
+document.addEventListener('input',e=>{if(e.target.closest&&e.target.closest('#main'))window._sucio=true});
+const refrescar=()=>{if(window._sucio||window._enChat)return;if(['aprobar','reservas'].includes(V)||(V==='atender'&&!window._enChat))cargar()};
 cargar();setInterval(refrescar,60000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refrescar()});
 </script></body></html>`;
