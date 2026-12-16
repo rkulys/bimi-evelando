@@ -14,6 +14,18 @@ const MAX_MENSAJES = 80;
  * Un objeto por cliente: ordena sus mensajes, junta los que llegan seguidos (fotos de a varias)
  * y guarda el historial de la conversación con Claude.
  */
+/** Las capturas se borran a los 4 días: pasados 3, en el historial se cambian por un texto (si no, la API falla al buscarlas). */
+function sinCapturasViejas(m: Msg): Msg {
+  if (!Array.isArray(m.content)) return m;
+  const content = (m.content as Bloque[]).map((b) => {
+    const url = b.type === 'image' && b.source?.type === 'url' ? b.source.url : '';
+    const x = /\/cap\/c([0-9a-z]{8})/.exec(url); // id = 'c' + Date.now() en base 36 (8 letras) + azar
+    if (x && Date.now() - parseInt(x[1], 36) > 3 * 86_400_000) return { type: 'text', text: '[captura de la conversación, ya borrada]' } as Bloque;
+    return b;
+  });
+  return { ...m, content } as Msg;
+}
+
 function bloquesDoc(id: string, url: string, mime: string, texto: string): Bloque[] {
   const b: Bloque[] = [];
   if (mime.startsWith('image/')) b.push({ type: 'image', source: { type: 'url', url } });
@@ -63,7 +75,7 @@ export class Chat extends DurableObject<Env> {
     const ultimo = Number(this.sql.exec<{ v: string }>(`SELECT v FROM meta WHERE k='ultimo'`).toArray()[0]?.v ?? 0);
     const cantidad = this.sql.exec<{ c: number }>(`SELECT count(*) AS c FROM historial`).one().c;
     if (Date.now() - ultimo > DIAS_NUEVA_CONVERSACION * 86_400_000 || cantidad > MAX_MENSAJES) this.sql.exec(`DELETE FROM historial`);
-    const historial = this.sql.exec<{ msg: string }>(`SELECT msg FROM historial ORDER BY n`).toArray().map((r) => JSON.parse(r.msg) as Msg);
+    const historial = this.sql.exec<{ msg: string }>(`SELECT msg FROM historial ORDER BY n`).toArray().map((r) => sinCapturasViejas(JSON.parse(r.msg) as Msg));
 
     const notas = this.sql.exec<{ n: number; texto: string }>(`SELECT n, texto FROM notas ORDER BY n`).toArray();
     const perfil = (await env.DB.prepare(`SELECT perfil FROM chats WHERE wa_id=?1`).bind(waId).first<{ perfil: string }>())?.perfil;
@@ -90,10 +102,15 @@ export class Chat extends DurableObject<Env> {
   }
 
   /** Modo copiloto: Andrés pega lo que escribió el cliente (y sube sus fotos); devuelve el borrador de respuesta. */
-  async borrador(waId: string, texto: string, docs: { id: string; url: string; mime: string }[]) {
+  async borrador(waId: string, texto: string, docs: { id: string; url: string; mime: string }[], capturas: string[] = []) {
     const env = this.env;
     await tocarChat(env, waId);
     const bloques: Bloque[] = [];
+    if (capturas.length) {
+      await log(env, waId, 'sistema', `📷 ${capturas.length} captura${capturas.length > 1 ? 's' : ''} de la conversación`);
+      for (const url of capturas) bloques.push({ type: 'image', source: { type: 'url', url } });
+      bloques.push({ type: 'text', text: `[Sistema] ${capturas.length > 1 ? 'Estas son capturas' : 'Esta es una captura'} de pantalla de la conversación de WhatsApp con este cliente. Las burbujas verdes a la derecha son lo que ya le mandó el negocio; las de la izquierda, lo que escribió el cliente. Leela para saber en qué quedó la charla (incluido lo último que le dijimos) y respondé al último mensaje del cliente sin repetir lo que ya se le dijo. No es un documento del cliente: no la registres como documento.` });
+    }
     for (const d of docs) {
       await log(env, waId, 'cliente', `[foto ${d.id}]`);
       bloques.push(...bloquesDoc(d.id, d.url, d.mime, ''));
