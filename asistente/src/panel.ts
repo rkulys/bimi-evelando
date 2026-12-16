@@ -170,14 +170,21 @@ function reservas(){const cmp=(a,b)=>a[ORD].localeCompare(b[ORD]);
   sec('autos','Por auto',porAuto)+
   sec('lista','Reservas activas ('+act.length+')',act.length?'<div class="card" style="padding:4px 14px">'+act.map(filaR).join('')+'</div>':'<div class="muted">Ninguna.</div>')+
   (otras.length?sec('otras','Pasadas y canceladas ('+otras.length+')','<div class="card" style="padding:4px 14px">'+otras.map(filaR).join('')+'</div>',false):'')+
-  sec('nueva','＋ Nueva reserva manual','<div class="card">'+L('Auto',HI.auto)+'<select id="na">'+D.autos.map(a=>'<option value="'+a.id+'">'+esc(a.nombre)+'</option>').join('')+'</select>'+
+  sec('nueva','＋ Nueva reserva manual','<div class="card">'+L('Pegar reserva de WhatsApp','Pegá el texto de una reserva que ya mandaste y tocá Armar: completa los campos de abajo. Revisalos antes de guardar.')+'<textarea id="npeg" rows="4" placeholder="Vie.8/1/27 12h a Lun.11/1/27 9h&#10;Joy $9500 (seña $2000)&#10;Rodrigo Patiño 098344597&#10;…"></textarea><div class="row" style="margin-top:6px"><button class="btn s" id="narm" onclick="armarPegada()">✨ Armar</button></div><hr style="border:0;border-top:1px solid var(--line);margin:14px 0">'+L('Auto',HI.auto)+'<select id="na">'+D.autos.map(a=>'<option value="'+a.id+'">'+esc(a.nombre)+'</option>').join('')+'</select>'+
   L('Desde',HI.desde)+'<input id="nd" type="datetime-local">'+L('Hasta',HI.hasta)+'<input id="nh" type="datetime-local">'+L('Nombre',HI.nombre)+'<input id="nn">'+L('Teléfonos',HI.tel)+'<textarea id="nt" rows="2" placeholder="091 623 937 José&#10;099 123 456 Marta (esposa)"></textarea>'+
   L('Edad',HI.edad)+'<input id="ne" type="number">'+L('Años de libreta',HI.lib)+'<input id="nl" type="number">'+
-  L('Dirección',HI.dir)+'<input id="ndir">'+L('Barrio',HI.barrio)+'<input id="nb">'+L('Total (vacío = calcular)',HI.total)+'<input id="ntot" type="number">'+
+  L('Dirección',HI.dir)+'<input id="ndir">'+L('Barrio',HI.barrio)+'<input id="nb">'+L('Total (vacío = calcular)',HI.total)+'<input id="ntot" type="number">'+L('Notas',HI.notas)+'<textarea id="nno" rows="3"></textarea>'+
   '<div class="row"><button class="btn" onclick="nueva()">Guardar</button></div></div>',false);nuevaFechas()}
+function libreEn(id,d,h){return !D.reservas.some(r=>r.auto_id===id&&ACT.includes(r.estado)&&r.inicio<h&&r.fin>d)}
+async function armarPegada(){const t=$('#npeg').value.trim();if(!t)return alert('Pegá primero el texto de la reserva.');const b=$('#narm');b.disabled=true;b.textContent='Leyendo…';
+ try{const r=await api('/reservas/leer',{method:'POST',body:{texto:t}});if(!r.ok)return;const x=r.reserva,put=(i,v)=>{if(v!=null&&v!=='')$('#'+i).value=v};
+  put('nd',x.desde);put('nh',x.hasta);put('nn',x.nombre);put('nt',x.telefonos);put('ne',x.edad);put('nl',x.antiguedad);put('ndir',x.direccion);put('nb',x.barrio);put('ntot',x.total);put('nno',x.notas);
+  let a=x.auto_id;if(!a&&x.modelo){const m=x.modelo.toLowerCase(),c=D.autos.filter(z=>z.nombre.toLowerCase().includes(m));a=(c.find(z=>libreEn(z.id,$('#nd').value,$('#nh').value))||c[0]||{}).id}
+  if(a)$('#na').value=a;const falta=[!x.desde&&'desde',!x.hasta&&'hasta',!a&&'auto',x.edad==null&&'edad',x.antiguedad==null&&'años de libreta',!x.barrio&&'barrio'].filter(Boolean);
+  alert('Listo. Revisá los datos'+(falta.length?' y completá: '+falta.join(', '):'')+'.')}finally{b.disabled=false;b.textContent='✨ Armar'}}
 function nuevaFechas(){const t0=ms(D.ahora.slice(0,10)+'T00:00'),nd=$('#nd'),nh=$('#nh');if(nd&&!nd.value)nd.value=iso(new Date(t0+864e5))+'T11:30';if(nh&&!nh.value)nh.value=iso(new Date(t0+4*864e5))+'T'+(D.ajustes.horaDevolucion||'08:00')}
 function abrirNueva(){localStorage.setItem('sec_nueva','1');reservas();document.getElementById('s_nueva').scrollIntoView({behavior:'smooth'})}
-async function nueva(){const g=i=>document.getElementById(i).value;const r=await api('/reservas',{method:'POST',body:{auto_id:g('na'),modelo:D.autos.find(a=>a.id===g('na')).modelo,desde:g('nd'),hasta:g('nh'),nombre:g('nn'),telefono:g('nt'),edad:g('ne'),antiguedad:g('nl'),direccion:g('ndir'),barrio:g('nb'),total:g('ntot')||undefined}});
+async function nueva(){const g=i=>document.getElementById(i).value;const r=await api('/reservas',{method:'POST',body:{auto_id:g('na'),modelo:D.autos.find(a=>a.id===g('na')).modelo,desde:g('nd'),hasta:g('nh'),nombre:g('nn'),telefono:g('nt'),edad:g('ne'),antiguedad:g('nl'),direccion:g('ndir'),barrio:g('nb'),total:g('ntot')||undefined,notas:g('nno')}});
  if(r.ok){alert('Guardada: '+money(r.reserva.total));cargar()}}
 function tel(s){let d=String(s||'').replace(/\\D/g,'');if(/^09\\d{7}$/.test(d))d='598'+d.slice(1);else if(/^9\\d{7}$/.test(d))d='598'+d;return d}
 function atender(){$('#main').innerHTML='<div class="card"><h3>Atender un cliente</h3>'+L('Celular del cliente','El número del cliente, como aparece en WhatsApp. Puede ser 099… o +598…. Si ya existe, se abre su conversación.')+'<input id="at" type="tel" placeholder="099 123 456">'+

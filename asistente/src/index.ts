@@ -9,7 +9,7 @@ import { PANEL_HTML } from './panel';
 import { LOGO_PNG } from './logo';
 import { cotizar, problemaDias } from './precio';
 import { enviarTexto, firmaValida, leerWebhook } from './whatsapp';
-import { revisarCompleta } from './agente';
+import { leerReservaPegada, revisarCompleta } from './agente';
 
 export { Chat } from './chat';
 
@@ -165,6 +165,15 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
     }
     if (r.wa_id) await pausar(env, r.wa_id, aj.pausaHorasSiIntervengo);
     return json({ ok: true });
+  }
+  if (p === '/reservas/leer' && req.method === 'POST') {
+    const texto = String(body.texto ?? '').trim();
+    if (texto.length < 10) return json({ error: 'Pegá el texto de la reserva.' }, 400);
+    const lista = (await autos(env)).map((a) => ({ id: a.id, nombre: a.nombre }));
+    const r = await leerReservaPegada(env, texto, lista, fmtLocal(ahoraLocal()).slice(0, 10)).catch(() => null);
+    if (!r) return json({ error: 'No pude leer la reserva; completala a mano.' }, 500);
+    if (r.auto_id && !lista.some((a) => a.id === r.auto_id)) r.auto_id = null;
+    return json({ ok: true, reserva: r });
   }
   if (p === '/reservas' && req.method === 'POST') {
     const res = await crearReserva(env, {
