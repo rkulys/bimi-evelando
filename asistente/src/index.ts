@@ -191,8 +191,9 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
     const texto = String(body.texto ?? '').trim();
     if (texto.length < 10) return json({ error: 'Pegá el texto de la reserva.' }, 400);
     const lista = (await autos(env)).map((a) => ({ id: a.id, nombre: a.nombre }));
-    const r = await leerReservaPegada(env, texto, lista, fmtLocal(ahoraLocal()).slice(0, 10)).catch(() => null);
-    if (!r) return json({ error: 'No pude leer la reserva; completala a mano.' }, 500);
+    let r = null, fallo = '';
+    try { r = await leerReservaPegada(env, texto, lista, fmtLocal(ahoraLocal()).slice(0, 10)); } catch (e) { fallo = (e as Error).message; console.log('leer reserva', fallo); }
+    if (!r) return json({ error: 'No pude leer la reserva; completala a mano.', detalle: fallo.slice(0, 300) }, 500);
     if (r.auto_id && !lista.some((a) => a.id === r.auto_id)) r.auto_id = null;
     return json({ ok: true, reserva: r });
   }
