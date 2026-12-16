@@ -30,7 +30,7 @@ label{display:block;font-size:13px;color:var(--muted);margin:8px 0 3px}
 .pre{white-space:pre-wrap;background:#f0fdf4;border:1px solid #cdeed8;border-radius:10px;padding:10px;font-size:15px}
 .hidden{display:none}#modal{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9;display:flex;align-items:flex-end;justify-content:center}#modal>.card{width:100%;max-width:680px;max-height:90vh;overflow:auto;margin:0;border-radius:16px 16px 0 0;padding-bottom:calc(14px + env(safe-area-inset-bottom))}a.btn{display:inline-block;text-align:center;text-decoration:none}.alerta{background:var(--badbg);color:var(--bad);border-radius:10px;padding:8px 10px;margin-top:8px;font-size:14px}h2{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:18px 4px 8px}
 </style></head><body>
-<header><b>Don Andrés Rent a Car</b><span id="estado" class="badge"></span></header>
+<header><b>Don Andrés Rent a Car <span id="tel" style="font-weight:400;color:#666">098 098 098</span></b><span id="estado" class="badge"></span></header>
 <main id="main"><div class="card">Cargando…</div></main>
 <nav>
  <button data-v="atender" class="on"><span class="n">💬</span>Atender</button>
@@ -56,7 +56,7 @@ function ocultos(n){return n?'<div class="muted">'+n+' más antiguos ocultos por
 async function api(p,o={}){const r=await fetch(B+'/api'+p,{...o,headers:{authorization:'Bearer '+K,'content-type':'application/json'},body:o.body?JSON.stringify(o.body):undefined});
  const j=await r.json().catch(()=>({}));if(r.status===401){pedirClave();throw new Error('clave')}if(!r.ok&&j.error)alert(j.error);return j}
 function pedirClave(){$('#main').innerHTML='<div class="card"><h3>Ingresá la clave del panel</h3><input id="k" type="password"><div class="row"><button class="btn" onclick="K=document.getElementById(\\'k\\').value;localStorage.setItem(\\'k\\',K);cargar()">Entrar</button></div></div>'}
-async function cargar(){if(!K)return pedirClave();D=await api('/resumen');$('#estado').textContent=D.copiloto?'Copiloto':(D.ajustes.botActivo?'Asistente activo':'Asistente apagado');$('#estado').className='badge '+(D.copiloto||D.ajustes.botActivo?'ok':'bad');ver(V)}
+async function cargar(){if(!K)return pedirClave();D=await api('/resumen');$('#tel').textContent=D.ajustes.telefono||'';$('#estado').textContent=D.copiloto?'Copiloto':(D.ajustes.botActivo?'Asistente activo':'Asistente apagado');$('#estado').className='badge '+(D.copiloto||D.ajustes.botActivo?'ok':'bad');ver(V)}
 const auto=id=>D.autos.find(a=>a.id===id)?.nombre||id;
 const EST={pendiente_docs:['warn','Faltan documentos'],pendiente_aprobacion:['warn','Para aprobar'],pendiente_sena:['warn','Esperando seña'],vencida:['bad','Seña vencida'],confirmada:['ok','Confirmada'],cancelada:['','Cancelada'],rechazada:['bad','Rechazada']};
 const TIPO={libreta_frente:'Libreta frente',libreta_dorso:'Libreta dorso',constancia_domicilio:'Domicilio',comprobante_sena:'Seña'};
