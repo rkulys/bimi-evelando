@@ -133,3 +133,19 @@ export async function log(env: Env, waId: string, quien: 'cliente' | 'bot' | 'du
   await env.DB.prepare(`INSERT INTO mensajes (wa_id, quien, texto, ts) VALUES (?1, ?2, ?3, ?4)`)
     .bind(waId, quien, texto.slice(0, 4000), ahoraTxt()).run();
 }
+
+// ---------- historial de cotizaciones (las últimas 30, del panel y del asistente) ----------
+export interface CotizacionGuardada {
+  ts: string; quien: string; edad: number | null; antiguedad: number | null; barrio: string;
+  desde: string; hasta: string; dias: number; total: number;
+}
+export async function guardarCotizacion(env: Env, c: Omit<CotizacionGuardada, 'ts'>) {
+  const lista = await cotizaciones(env);
+  lista.unshift({ ts: ahoraTxt(), ...c });
+  await env.DB.prepare(`INSERT INTO config (clave, valor) VALUES ('cotizaciones', ?1)
+    ON CONFLICT(clave) DO UPDATE SET valor=excluded.valor`).bind(JSON.stringify(lista.slice(0, 30))).run();
+}
+export async function cotizaciones(env: Env): Promise<CotizacionGuardada[]> {
+  const r = await env.DB.prepare(`SELECT valor FROM config WHERE clave='cotizaciones'`).first<{ valor: string }>();
+  return r ? JSON.parse(r.valor) : [];
+}
