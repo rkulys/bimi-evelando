@@ -294,7 +294,7 @@ function cotizar(){$('#main').innerHTML='<div class="card">'+L('Edad','Edad del 
  const t0=ms(D.ahora.slice(0,10)+'T00:00');$('#cd').value=iso(new Date(t0+864e5));$('#ch').value=iso(new Date(t0+4*864e5));historial()}
 function desglose(c){if(!c)return '';const esp=c.diasEspeciales||0,norm=c.dias-esp;const fila=(a,b)=>'<div class="dsg"><span>'+a+'</span><b>'+b+'</b></div>';
  return '<div class="dsgw">'+fila('Alquiler: '+(norm?norm+' día'+(norm>1?'s':'')+' × '+money(c.precioDia):'')+(esp?(norm?' + ':'')+esp+' día'+(esp>1?'s':'')+' de fiesta × '+money((c.alquiler-norm*c.precioDia)/esp):''),money(c.alquiler))+
- fila('Envío'+(c.envio?'':' (gratis)'),money(c.envio))+(c.recargo?fila('Barrio lejos',money(c.recargo)):'')+
+ fila('Envío'+(c.envio?(c.envioGratisPosible?' (7+ días, pero el barrio no está en la lista de cerca: Ajustes → Barrios cerca de Pocitos)':''):' (gratis)'),money(c.envio))+(c.recargo?fila('Barrio lejos',money(c.recargo)):'')+
  (c.extraJoven?fila('Extra edad / libreta nueva: '+c.dias+' × '+money(c.extraJoven/c.dias),money(c.extraJoven)):'')+
  (c.diasReales<c.dias?'<div class="muted" style="font-size:13px">Usa '+c.diasReales+' día'+(c.diasReales>1?'s':'')+'; se cobra el mínimo de '+c.dias+'.</div>':'')+'</div>'}
 async function historial(){const r=await api('/cotizaciones');const l=r.cotizaciones||[];
