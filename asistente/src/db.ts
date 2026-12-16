@@ -119,6 +119,13 @@ export async function actualizarReserva(env: Env, id: string, cambios: Partial<R
   const keys = CAMPOS.filter((k) => k in cambios);
   if (!keys.length) return;
   const sets = keys.map((k, i) => `${k}=?${i + 2}`).join(', ');
+  if (cambios.pagado != null) {
+    // Lo que cambió el monto cobrado queda anotado con la fecha de hoy (puede ser negativo si se corrige).
+    const antes = await env.DB.prepare(`SELECT COALESCE(pagado,0) AS p FROM reservas WHERE id=?1`).bind(id).first<{ p: number }>();
+    const dif = Math.round(cambios.pagado) - (antes?.p ?? 0);
+    if (antes && dif) await env.DB.prepare(`INSERT INTO pagos (id, reserva_id, monto, fecha, nota) VALUES (?1,?2,?3,?4,?5)`)
+      .bind(uid('p'), id, dif, ahoraTxt(), cambios.pago_nota ?? '').run();
+  }
   await env.DB.prepare(`UPDATE reservas SET ${sets}, actualizado=?${keys.length + 2} WHERE id=?1`)
     .bind(id, ...keys.map((k) => (cambios as Record<string, unknown>)[k] ?? null), ahoraTxt()).run();
 }

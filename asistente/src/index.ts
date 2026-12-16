@@ -278,7 +278,11 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
       return { id: r.id, nombre: r.nombre, auto: lista.find((a) => a.id === r.auto_id)?.nombre ?? r.auto_id, inicio: r.inicio, fin: r.fin, dias: r.dias,
         barrio: r.barrio, total: r.total, pagado: r.pagado ?? 0, pago_nota: r.pago_nota ?? '', estado: r.estado, ...d, ajuste };
     });
-    return json({ desde, hasta, totales: tot, filas });
+    // Cobrado = la plata que entró en el período, sea de la reserva que sea (una seña de enero cobrada en diciembre cuenta en diciembre).
+    const pagos = (await env.DB.prepare(`SELECT p.*, r.nombre, r.inicio FROM pagos p LEFT JOIN reservas r ON r.id=p.reserva_id
+      WHERE substr(p.fecha,1,10) BETWEEN ?1 AND ?2 ORDER BY p.fecha`).bind(desde, hasta).all<{ monto: number }>()).results;
+    const falta = rs.reduce((s, r) => s + Math.max(0, (r.total ?? 0) - (r.pagado ?? 0)), 0);
+    return json({ desde, hasta, totales: { ...tot, cobrado: pagos.reduce((s, x) => s + x.monto, 0), falta }, filas, pagos });
   }
   if ((m = /^\/chats\/(\w+)\/numero$/.exec(p)) && req.method === 'POST') {
     // Muda el chat (mensajes, reservas, documentos y memoria del asistente) a otro número.
