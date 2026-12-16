@@ -36,6 +36,16 @@ label{display:block;font-size:13px;color:var(--muted);margin:8px 0 3px}
 h2.sec{display:flex;justify-content:space-between;align-items:center;cursor:pointer;user-select:none;-webkit-user-select:none;font-size:12.5px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:#777;margin:16px 4px 8px}
 h2.sec .tg{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:7px;background:#fff;border:1px solid var(--line);font-size:16px;font-weight:500;color:#555}
 .tag{display:inline-block;font-size:11px;font-weight:700;padding:1px 7px;border-radius:99px;margin-right:4px;vertical-align:1px}.tag.e{background:#e6f4ec;color:#1f8a4c}.tag.d{background:#e8f0fd;color:#2457b5}
+.cal{display:grid;overflow-x:auto;font-size:11px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:6px 6px 8px;row-gap:3px}
+.cal>div{min-height:22px;display:flex;align-items:center;justify-content:center;white-space:nowrap}
+.cal .cl{justify-content:flex-start;font-weight:600;color:#555;position:sticky;left:0;background:#fff;z-index:3;padding-right:4px;overflow:hidden;text-overflow:ellipsis}
+.cal .ch{flex-direction:column;line-height:1.15;color:#888;border-radius:6px}.cal .ch b{font-size:13px;color:#222}
+.cal .hoy{background:#e8f1ff}.cal .ch.hoy b{color:#1a63d6}.cal .fin{background:#f4f4f1}.cal .hoy.fin{background:#e8f1ff}
+.cal .n0{color:#c0392b;font-weight:700}.cal .nn{font-weight:600}.cal .nz{color:#ccc}
+.cal .bg{border-left:1px solid #eee}
+.cal i{display:flex;align-items:center;font-style:normal;z-index:2;height:20px;border-radius:5px;color:#fff;font-size:11px;padding:0 4px;overflow:hidden;text-overflow:ellipsis;justify-content:flex-start;cursor:pointer;margin:0 1px}
+.cal i.c{background:#2fa463}.cal i.p{background:#f0a531}
+.calnav{display:flex;gap:6px;align-items:center;margin:0 0 8px}.calnav .btn{padding:6px 12px}
 .libres{display:flex;flex-wrap:wrap;gap:6px}.libres span{background:#f7f7f4;border:1px solid var(--line);border-radius:99px;padding:5px 10px;font-size:13px}
 .barra{display:flex;gap:8px;align-items:center;margin:2px 0 4px}.barra>*{white-space:nowrap}.barra select{font-size:15px;min-height:40px}.barra select{width:auto;padding:7px 9px}.barra .btn{margin-left:auto;padding:8px 12px;font-size:15px}
 .fila{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid #f0f0ec;cursor:pointer}.fila:last-child{border-bottom:0}
@@ -177,6 +187,28 @@ function agenda(act){const hoy=D.ahora.slice(0,10),lim=ms(hoy+'T00:00')+15*864e5
 function tira(rs){const t0=ms(D.ahora.slice(0,10)+'T00:00'),span=30*864e5;
  return '<div class="tira">'+rs.map(r=>{const a=Math.max(0,(ms(r.inicio)-t0)/span*100),b=Math.min(100,(ms(r.fin)-t0)/span*100);if(b<=0||a>=100)return '';
   return '<i class="'+(r.estado==='confirmada'?'c':'p')+'" style="left:'+a.toFixed(2)+'%;width:'+Math.max(1.5,b-a).toFixed(2)+'%" title="'+esc(r.nombre||'')+'" onclick="verReserva(\\''+r.id+'\\')"></i>'}).join('')+'</div><div class="tiraeje"><span>hoy</span><span>1 sem</span><span>2 sem</span><span>3 sem</span><span>30 días</span></div>'}
+let CALD=+(localStorage.getItem('cald')||14),CALO=0;
+function calMover(n){CALO=n?CALO+n:0;reservas()}
+function calDias(n){CALD=+n;localStorage.setItem('cald',n);reservas()}
+function calendario(){const hoy=D.ahora.slice(0,10),t0=ms(hoy+'T00:00')+CALO*864e5,N=CALD,dias=[];
+ for(let i=0;i<N;i++)dias.push(new Date(t0+i*864e5).toISOString().slice(0,10));
+ const rs=D.reservas.filter(r=>ACT.includes(r.estado)),ultimo=dias[N-1];
+ const ocupa=(r,d)=>r.inicio.slice(0,10)<=d&&d<r.fin.slice(0,10);
+ const col=(t,fin)=>{const d=t.slice(0,10),i=dias.indexOf(d);if(d<dias[0])return 2;if(d>ultimo)return 2+2*N;const tarde=+t.slice(11,13)>=10;return 2+2*i+(fin?(tarde?2:1):(tarde?1:0))};
+ const cls=d=>{const w=new Date(d+'T00:00:00Z').getUTCDay();return (d===hoy?' hoy':'')+(w%6===0?' fin':'')};
+ const fila=(row,lab,f)=>'<div class="cl" style="grid-row:'+row+';grid-column:1">'+lab+'</div>'+dias.map((d,i)=>'<div class="'+cls(d).trim()+'" style="grid-row:'+row+';grid-column:'+(2+2*i)+' / span 2">'+f(d)+'</div>').join('');
+ const num=n=>'<span class="'+(n?'nn':'nz')+'">'+(n||'·')+'</span>';
+ let h='<div class="cl" style="grid-row:1;grid-column:1"></div>'+dias.map((d,i)=>{const x=new Date(d+'T00:00:00Z');return '<div class="ch'+cls(d)+'" style="grid-row:1;grid-column:'+(2+2*i)+' / span 2">'+DIAS[x.getUTCDay()]+'<b>'+x.getUTCDate()+'</b></div>'}).join('');
+ h+=fila(2,'Libres',d=>{const n=D.autos.filter(a=>!rs.some(r=>r.auto_id===a.id&&ocupa(r,d))).length;return '<span class="'+(n?'nn':'n0')+'">'+n+'</span>'});
+ h+=fila(3,'🚗 Entregas',d=>num(rs.filter(r=>r.inicio.slice(0,10)===d).length));
+ h+=fila(4,'🔑 Devol.',d=>num(rs.filter(r=>r.fin.slice(0,10)===d).length));
+ D.autos.forEach((a,k)=>{const row=5+k;h+=fila(row,esc(a.nombre),()=>'');
+  rs.filter(r=>r.auto_id===a.id&&r.inicio.slice(0,10)<=ultimo&&r.fin.slice(0,10)>=dias[0]).forEach(r=>{const c1=col(r.inicio,false),c2=Math.max(c1+1,col(r.fin,true));
+   h+='<i class="'+(r.estado==='confirmada'?'c':'p')+'" style="grid-row:'+row+';grid-column:'+c1+' / '+c2+'" title="'+esc((r.nombre||r.wa_id)+' · '+f(r.inicio)+' → '+f(r.fin))+'" onclick="verReserva(\\''+r.id+'\\')">'+esc((r.nombre||r.wa_id||'').split(' ')[0])+'</i>'})});
+ const desde=new Date(t0).toISOString().slice(0,10);
+ return '<div class="calnav"><button class="btn s" onclick="calMover(-7)">◀</button><button class="btn s" onclick="calMover(0)">Hoy</button><button class="btn s" onclick="calMover(7)">▶</button><span class="muted" style="flex:1">'+nomDia(desde)+' → '+nomDia(ultimo)+'</span><select onchange="calDias(this.value)" style="width:auto"><option value="14"'+(N===14?' selected':'')+'>14 días</option><option value="30"'+(N===30?' selected':'')+'>30 días</option></select></div>'+
+  '<div class="cal" style="grid-template-columns:88px repeat('+(2*N)+',minmax(17px,1fr))">'+h+'</div>'+
+  '<div class="ley" style="margin:6px 4px 0"><b style="background:#2fa463;margin-left:0"></b>confirmada<b style="background:#f0a531"></b>pendiente · Libres = autos sin alquiler ese día (el de devolución cuenta libre) · tocá una barra para abrirla</div>'}
 function reservas(){const cmp=(a,b)=>a[ORD].localeCompare(b[ORD]);
  const act=D.reservas.filter(r=>ACT.includes(r.estado)&&r.fin>=D.ahora).sort(cmp);
  const otras=D.reservas.filter(r=>!act.includes(r)).sort((a,b)=>b.inicio.localeCompare(a.inicio));
@@ -185,6 +217,7 @@ function reservas(){const cmp=(a,b)=>a[ORD].localeCompare(b[ORD]);
   return '<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><h3>'+esc(a.nombre)+'</h3><span class="muted">'+rs.length+' reserva'+(rs.length>1?'s':'')+'</span></div>'+tira(rs)+
   rs.map(filaR).join('')+'</div>'}).join('')+(lib.length?'<div class="card"><div class="muted" style="margin-bottom:8px">Sin reservas</div><div class="libres">'+lib.map(a=>'<span>'+esc(a.nombre)+'</span>').join('')+'</div></div>':'');
  $('#main').innerHTML='<div class="barra"><span class="muted">Ordenar por</span><select onchange="cambiarOrden(this.value)"><option value="inicio"'+(ORD==='inicio'?' selected':'')+'>Fecha de entrega</option><option value="fin"'+(ORD==='fin'?' selected':'')+'>Fecha de devolución</option></select><button class="btn" onclick="abrirNueva()">＋ Nueva</button></div>'+
+  sec('cal','📆 Calendario',calendario())+
   sec('agenda','Próximos 14 días',agenda(act))+
   sec('autos','Por auto',porAuto)+
   sec('lista','Reservas activas ('+act.length+')',act.length?'<div class="card" style="padding:4px 14px">'+act.map(filaR).join('')+'</div>':'<div class="muted">Ninguna.</div>')+
