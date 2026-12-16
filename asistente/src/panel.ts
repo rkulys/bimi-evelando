@@ -287,10 +287,11 @@ async function abrirChat(w){chatAbierto=w;V='atender';window._enChat=true;subido
  '<div class="card" style="margin-top:10px"><textarea id="tx" rows="3" placeholder="Escribir como el negocio…"></textarea><div class="row"><button class="btn" onclick="enviar()">Enviar</button></div></div>');scrollTo(0,document.body.scrollHeight)}
 async function renumerar(){const n=prompt('Número correcto de WhatsApp (ej. 091 623 937). Se mueve todo el chat, sus reservas y documentos.','');if(!n)return;
  const r=await api('/chats/'+chatAbierto+'/numero',{method:'POST',body:{numero:n}});if(r.error)return;await cargar();abrirChat(r.wa)}
-async function renombrar(){const n=prompt('Nombre, apellido y barrio (ej. Juan Pérez Pocitos)',window._cn);if(n==null)return;
+async function renombrar(){const c0=D.chats.find(x=>x.wa_id===chatAbierto)||{wa_id:chatAbierto,nombre:window._cn,perfil:window._perf};const b0=barrioDe(c0);const n=prompt('Nombre | Barrio (ej. Juan Pérez | Pocitos)',(window._cn||'')+(b0?' | '+b0:''));if(n==null)return;
  const r=await api('/chats/'+chatAbierto+'/nombre',{method:'POST',body:{nombre:n}});if(!r.ok)return;
  // Solo cambia el título: lo escrito y los adjuntos quedan como estaban.
- window._cn=n.trim();const h=document.querySelector('#main .card h3');const c=D.chats.find(x=>x.wa_id===chatAbierto);if(c)c.nombre=n.trim();if(h)h.textContent=nomC(c||{wa_id:chatAbierto,nombre:n.trim(),perfil:window._perf})}
+ const h=document.querySelector('#main .card h3');let p={};try{p=JSON.parse(window._perf||'{}')}catch(e){}if(r.barrio!=null)p.barrio_vive=r.barrio;window._perf=JSON.stringify(p);window._cn=r.nombre;
+ const c=D.chats.find(x=>x.wa_id===chatAbierto);if(c){c.nombre=r.nombre;c.perfil=window._perf}if(h)h.textContent=nomC(c||{wa_id:chatAbierto,nombre:r.nombre,perfil:window._perf})}
 async function chatAccion(a){await api('/chats/'+chatAbierto+'/'+a,{method:'POST',body:{}});await cargar();abrirChat(chatAbierto)}
 async function enviar(){const t=$('#tx').value.trim();if(!t)return;await api('/chats/'+chatAbierto+'/enviar',{method:'POST',body:{texto:t}});abrirChat(chatAbierto)}
 function cotizar(){$('#main').innerHTML='<div class="card">'+L('Edad','Edad del conductor. Hace falta: si es joven paga un extra por día.')+'<input id="ce" type="number">'+L('Años de libreta','Antigüedad de la libreta. Hace falta: si es nueva paga un extra por día.')+'<input id="ca" type="number">'+L('Barrio de entrega',HI.barrio)+'<input id="cb">'+

@@ -305,10 +305,13 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
     return json({ ok: true, wa: nuevo });
   }
   if ((m = /^\/chats\/(\w+)\/nombre$/.exec(p)) && req.method === 'POST') {
-    const nombre = String(body.nombre ?? '').trim().slice(0, 120);
+    // «Nombre | Barrio»: lo de después de la barra es el barrio donde vive.
+    const [n, b] = String(body.nombre ?? '').split('|').map((x) => x.trim());
+    const nombre = (n ?? '').slice(0, 120), barrio = (b ?? '').slice(0, 60);
     await env.DB.prepare(`INSERT INTO chats (wa_id, nombre, ultimo) VALUES (?1, ?2, datetime('now'))
       ON CONFLICT(wa_id) DO UPDATE SET nombre=excluded.nombre`).bind(m[1], nombre || null).run();
-    return json({ ok: true });
+    if (b !== undefined) await env.DB.prepare(`UPDATE chats SET perfil=json_set(COALESCE(NULLIF(perfil,''),'{}'),'$.barrio_vive',?2) WHERE wa_id=?1`).bind(m[1], barrio).run();
+    return json({ ok: true, nombre, barrio: b === undefined ? null : barrio });
   }
   if ((m = /^\/chats\/(\w+)\/mensajes$/.exec(p))) {
     const msgs = (await env.DB.prepare(`SELECT quien, texto, ts FROM mensajes WHERE wa_id=?1 ORDER BY id DESC LIMIT 100`).bind(m[1]).all()).results.reverse();
