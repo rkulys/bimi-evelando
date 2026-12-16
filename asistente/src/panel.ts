@@ -43,7 +43,7 @@ h2.sec .tg{display:inline-flex;align-items:center;justify-content:center;width:2
 .per{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}.per button{flex:1;padding:8px 6px;font-size:13px}
 .tiraeje{display:flex;justify-content:space-between;font-size:11px;color:#999}.ley{font-size:12px;color:#888}.ley b{display:inline-block;width:10px;height:10px;border-radius:3px;vertical-align:-1px;margin:0 3px 0 8px}
 </style></head><body>
-<header><b style="display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:15px;min-width:0;overflow:hidden;flex:1"><img src="logo.png" alt="" width="22" height="22">Don Andrés Rent a Car <span id="tel" style="font-weight:400;color:#666;font-size:13px">098 098 098</span></b><span id="estado" class="badge"></span></header>
+<header><b style="display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:15px;min-width:0;overflow:hidden;flex:1"><img src="logo.png" alt="" width="22" height="22"><span id="neg">Don Andrés Rent a Car</span> <span id="tel" style="font-weight:400;color:#666;font-size:13px">098 098 098</span></b><span id="estado" class="badge"></span></header>
 <main id="main"><div class="card">Cargando…</div></main>
 <nav>
  <button data-v="atender" class="on"><span class="n">💬</span>Atender</button>
@@ -77,7 +77,7 @@ function ocultos(n){return n?'<div class="muted">'+n+' más antiguos ocultos por
 async function api(p,o={}){const r=await fetch(B+'/api'+p,{...o,headers:{authorization:'Bearer '+K,'content-type':'application/json'},body:o.body?JSON.stringify(o.body):undefined});
  const j=await r.json().catch(()=>({}));if(r.status===401){pedirClave();throw new Error('clave')}if(!r.ok&&j.error)alert(j.error);return j}
 function pedirClave(){$('#main').innerHTML='<div class="card"><h3>Ingresá la clave del panel</h3><input id="k" type="password"><div class="row"><button class="btn" onclick="K=document.getElementById(\\'k\\').value;localStorage.setItem(\\'k\\',K);cargar()">Entrar</button></div></div>'}
-async function cargar(){if(!K)return pedirClave();D=await api('/resumen');$('#tel').textContent=D.ajustes.telefono||'';$('#estado').textContent=D.copiloto?'Copiloto':(D.ajustes.botActivo?'Asistente activo':'Asistente apagado');$('#estado').className='badge '+(D.copiloto||D.ajustes.botActivo?'ok':'bad');ver(V)}
+async function cargar(){if(!K)return pedirClave();D=await api('/resumen');$('#tel').textContent=D.ajustes.telefono||'';if(D.ajustes.negocio){$('#neg').textContent=D.ajustes.negocio;document.title=D.ajustes.negocio}$('#estado').textContent=D.copiloto?'Copiloto':(D.ajustes.botActivo?'Asistente activo':'Asistente apagado');$('#estado').className='badge '+(D.copiloto||D.ajustes.botActivo?'ok':'bad');ver(V)}
 const HI={auto:'El auto exacto. Los números del final son los de la matrícula. Si está ocupado en esas fechas no te deja guardar.',
  desde:'Día y hora en que le llevamos el auto al cliente. Solo de lunes a viernes.',
  hasta:'Día y hora en que retiramos el auto. Lo normal es a las 8:00 (como mucho a las 9:00). Solo de lunes a viernes.',
