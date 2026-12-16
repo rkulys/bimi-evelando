@@ -414,24 +414,24 @@ const ESQUEMA_LEIDA = {
   type: 'object', additionalProperties: false,
   required: ['desde', 'hasta', 'auto_id', 'modelo', 'total', 'nombre', 'telefonos', 'direccion', 'barrio', 'barrio_deducido', 'edad', 'antiguedad', 'notas', 'cedula', 'departamento', 'categoria', 'vencimiento', 'fecha_nacimiento', 'sena'],
   properties: {
-    desde: { type: ['string', 'null'], description: 'Entrega, YYYY-MM-DDTHH:MM' },
-    hasta: { type: ['string', 'null'], description: 'Devolución, YYYY-MM-DDTHH:MM' },
-    auto_id: { type: ['string', 'null'], description: 'id de la lista de autos si se puede saber cuál es exactamente; si no, null' },
-    modelo: { type: ['string', 'null'], description: 'Modelo tal como aparece (ej. Joy, Alto)' },
+    desde: { type: 'string', description: 'Entrega, YYYY-MM-DDTHH:MM' },
+    hasta: { type: 'string', description: 'Devolución, YYYY-MM-DDTHH:MM' },
+    auto_id: { type: 'string', description: 'id de la lista de autos si se puede saber cuál es exactamente; si no, null' },
+    modelo: { type: 'string', description: 'Modelo tal como aparece (ej. Joy, Alto)' },
     total: { type: ['number', 'null'], description: 'Precio total en pesos, sin la seña aparte' },
-    nombre: { type: ['string', 'null'] },
-    telefonos: { type: ['string', 'null'], description: 'Uno por renglón: número y, si se sabe, de quién es' },
-    direccion: { type: ['string', 'null'] },
-    barrio: { type: ['string', 'null'], description: 'Barrio de Montevideo: el escrito o, si no está, el que corresponde a la dirección (calle y número)' },
+    nombre: { type: 'string' },
+    telefonos: { type: 'string', description: 'Uno por renglón: número y, si se sabe, de quién es' },
+    direccion: { type: 'string' },
+    barrio: { type: 'string', description: 'Barrio de Montevideo: el escrito o, si no está, el que corresponde a la dirección (calle y número)' },
     barrio_deducido: { type: 'boolean', description: 'true si el barrio no estaba escrito y lo sacaste de la dirección' },
     edad: { type: ['integer', 'null'], description: 'Edad a la fecha de entrega, calculada de la fecha de nacimiento' },
     antiguedad: { type: ['integer', 'null'], description: 'Años de libreta, solo si se puede saber' },
-    notas: { type: ['string', 'null'], description: 'Solo algo particular de esta reserva que no entre en otro campo; si no hay, null' },
-    cedula: { type: ['string', 'null'], description: 'Cédula o documento, como está escrito (ej. 1.234.567-8)' },
-    departamento: { type: ['string', 'null'], description: 'Departamento de la libreta (Montevideo, Canelones…) o país si es extranjera. "Mdeo" = Montevideo' },
-    categoria: { type: ['string', 'null'], description: 'Categoría de la libreta (ej. A, B, D)' },
-    vencimiento: { type: ['string', 'null'], description: 'Vencimiento de la libreta, YYYY-MM-DD' },
-    fecha_nacimiento: { type: ['string', 'null'], description: 'YYYY-MM-DD' },
+    notas: { type: 'string', description: 'Solo algo particular de esta reserva que no entre en otro campo; si no hay, null' },
+    cedula: { type: 'string', description: 'Cédula o documento, como está escrito (ej. 1.234.567-8)' },
+    departamento: { type: 'string', description: 'Departamento de la libreta (Montevideo, Canelones…) o país si es extranjera. "Mdeo" = Montevideo' },
+    categoria: { type: 'string', description: 'Categoría de la libreta (ej. A, B, D)' },
+    vencimiento: { type: 'string', description: 'Vencimiento de la libreta, YYYY-MM-DD' },
+    fecha_nacimiento: { type: 'string', description: 'YYYY-MM-DD' },
     sena: { type: ['number', 'null'], description: 'Seña en pesos si está escrita' },
   },
 } as const;
@@ -445,12 +445,15 @@ export async function leerReservaPegada(env: Env, texto: string, autos: { id: st
     fallbacks: 'default',
     output_config: { effort: 'medium', format: { type: 'json_schema', schema: ESQUEMA_LEIDA as unknown as Record<string, unknown> } },
     system: `Extraés los datos de una reserva de alquiler de autos de Montevideo, escrita a mano en WhatsApp. Hoy es ${hoy}. ` +
-      `Las fechas vienen como día/mes/año (ej. "Vie.8/1/27 12h" = 2027-01-08T12:00). Si falta un dato, null; no inventes nada, salvo el barrio: si no está escrito, deducilo de la dirección (las direcciones son de Montevideo salvo que diga otra cosa). ` +
+      `Las fechas vienen como día/mes/año (ej. "Vie.8/1/27 12h" = 2027-01-08T12:00). Si falta un dato: texto vacío o null; no inventes nada, salvo el barrio: si no está escrito, deducilo de la dirección (las direcciones son de Montevideo salvo que diga otra cosa). ` +
       `No pongas en ningún campo los textos fijos del negocio (envío y retiro a domicilio, peajes, depósito, estafas, números del negocio, firma). Una línea como "Mdeo B 1/5/30" es la libreta: departamento Montevideo, categoría B, vence 2030-05-01. Modelos: "Joy" a secas es el Chevrolet Joy Hatch; solo es Joy Sedán si dice sedán; "Alto" es el Suzuki Alto. ` +
       `Autos disponibles (id: nombre): ${autos.map((a) => `${a.id}: ${a.nombre}`).join('; ')}.`,
     messages: [{ role: 'user', content: texto.slice(0, 6000) }],
   } as never) as Anthropic.Beta.BetaMessage;
   if (resp.stop_reason === 'refusal') return null;
   const t = resp.content.filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === 'text').map((b) => b.text).join('');
-  try { return JSON.parse(t) as ReservaLeida; } catch { return null; }
+  const o = JSON.parse(t) as Record<string, unknown>;
+  // Los textos vienen vacíos cuando no están: se pasan a null.
+  for (const k of Object.keys(o)) if (o[k] === '') o[k] = null;
+  return o as unknown as ReservaLeida;
 }
