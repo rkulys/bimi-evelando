@@ -200,6 +200,26 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
     return json({ ...c, aviso, texto: `Del ${humano(i)} al ${humano(f)} son *${money(c.total)}*.`, disponibilidad: disp });
   }
   if (p === '/cotizaciones') return json({ cotizaciones: await cotizaciones(env) });
+  if (p === '/cuentas') {
+    // Resumen de lo facturado y cobrado, por fecha de entrega. Desglose recalculado con los precios actuales;
+    // lo que no cuadra con el total guardado (precio acordado a mano) va a "ajustes".
+    const desde = url.searchParams.get('desde') || '0000-00-00', hasta = url.searchParams.get('hasta') || '9999-99-99';
+    const aj = await leerAjustes(env), lista = await autos(env);
+    const rs = (await env.DB.prepare(`SELECT * FROM reservas WHERE substr(inicio,1,10) BETWEEN ?1 AND ?2
+      AND (estado='confirmada' OR COALESCE(pagado,0)>0) ORDER BY inicio`).bind(desde, hasta).all<Reserva>()).results;
+    const tot = { reservas: 0, dias: 0, total: 0, cobrado: 0, alquiler: 0, envio: 0, lejos: 0, extra: 0, ajustes: 0 };
+    const filas = rs.map((r) => {
+      const modelo = lista.find((a) => a.id === r.auto_id)?.modelo;
+      const c = cotizar(aj, parseLocal(r.inicio)!, parseLocal(r.fin)!, r.barrio, modelo, { edad: r.edad, antiguedad: r.antiguedad });
+      const d = { alquiler: c?.alquiler ?? 0, envio: c?.envio ?? 0, lejos: c?.recargo ?? 0, extra: c?.extraJoven ?? 0 };
+      const ajuste = (r.total ?? 0) - (d.alquiler + d.envio + d.lejos + d.extra);
+      tot.reservas++; tot.dias += r.dias ?? 0; tot.total += r.total ?? 0; tot.cobrado += r.pagado ?? 0;
+      tot.alquiler += d.alquiler; tot.envio += d.envio; tot.lejos += d.lejos; tot.extra += d.extra; tot.ajustes += ajuste;
+      return { id: r.id, nombre: r.nombre, auto: lista.find((a) => a.id === r.auto_id)?.nombre ?? r.auto_id, inicio: r.inicio, fin: r.fin, dias: r.dias,
+        barrio: r.barrio, total: r.total, pagado: r.pagado ?? 0, pago_nota: r.pago_nota ?? '', estado: r.estado, ...d, ajuste };
+    });
+    return json({ desde, hasta, totales: tot, filas });
+  }
   if ((m = /^\/chats\/(\w+)\/mensajes$/.exec(p))) {
     const msgs = (await env.DB.prepare(`SELECT quien, texto, ts FROM mensajes WHERE wa_id=?1 ORDER BY id DESC LIMIT 100`).bind(m[1]).all()).results.reverse();
     return json({ chat: await chat(env, m[1]), mensajes: msgs });
