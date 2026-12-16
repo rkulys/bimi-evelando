@@ -250,7 +250,8 @@ function atender(){$('#main').innerHTML='<div class="card"><h3>Atender un client
  L('Nombre (opcional)','Para reconocerlo en la lista de Recientes.')+'<input id="an"><div class="row"><button class="btn" onclick="nuevoChat()">Abrir</button></div></div>'+
  '<h2 class="sec" style="cursor:default"><span>Recientes</span></h2>'+selDias()+'<input id="busca" placeholder="Buscar por nombre o número" oninput="filtrarChats(this.value)" style="margin-bottom:10px">'+ocultos(D.chats.filter(c=>!reciente(c.ultimo)).length)+D.chats.filter(c=>reciente(c.ultimo)).map(c=>'<div class="card chat" data-q="'+esc(((c.nombre||'')+' '+c.wa_id).toLowerCase())+'" onclick="abrirChat(\\''+c.wa_id+'\\')"><div style="display:flex;justify-content:space-between"><h3>'+esc(c.nombre||('+'+c.wa_id))+'</h3><span class="muted">'+f(c.ultimo)+'</span></div>'+(c.atencion?'<span class="badge bad">'+esc(c.atencion)+'</span>':'')+'</div>').join('')}
 function filtrarChats(q){q=q.toLowerCase().replace(/^0/,'').replace(/\\s/g,'');document.querySelectorAll('.card.chat').forEach(e=>{e.style.display=!q||e.dataset.q.replace(/\\s/g,'').includes(q)?'':'none'})}
-function nuevoChat(){const w=tel($('#at').value);if(w.length<8)return alert('Revisá el número');chatAbierto=w;window._nombre=$('#an').value;abrirChat(w)}
+async function nuevoChat(){const w=tel($('#at').value);if(w.length<8)return alert('Revisá el número');chatAbierto=w;const n=$('#an').value.trim();window._nombre=n;
+ if(n){const c=D.chats.find(x=>x.wa_id===w);if(!c||!c.nombre)await api('/chats/'+w+'/nombre',{method:'POST',body:{nombre:n}})}abrirChat(w)}
 async function subir(input){await subirDocs([...input.files]);input.value=''}
 async function subirDocs(files){const w=chatAbierto;for(const file of files){$('#subs').insertAdjacentHTML('beforeend','<div class="muted">Subiendo '+esc(file.name)+'…</div>');
  const r=await fetch(B+'/api/copiloto/'+w+'/subir',{method:'POST',headers:{authorization:'Bearer '+K,'x-mime':file.type||'image/jpeg'},body:file}).then(x=>x.json());
@@ -284,7 +285,9 @@ async function abrirChat(w){chatAbierto=w;V='atender';window._enChat=true;subido
 async function renumerar(){const n=prompt('Número correcto de WhatsApp (ej. 091 623 937). Se mueve todo el chat, sus reservas y documentos.','');if(!n)return;
  const r=await api('/chats/'+chatAbierto+'/numero',{method:'POST',body:{numero:n}});if(r.error)return;await cargar();abrirChat(r.wa)}
 async function renombrar(){const n=prompt('Nombre, apellido y barrio (ej. Juan Pérez Pocitos)',window._cn);if(n==null)return;
- await api('/chats/'+chatAbierto+'/nombre',{method:'POST',body:{nombre:n}});await cargar();abrirChat(chatAbierto)}
+ const r=await api('/chats/'+chatAbierto+'/nombre',{method:'POST',body:{nombre:n}});if(!r.ok)return;
+ // Solo cambia el título: lo escrito y los adjuntos quedan como estaban.
+ window._cn=n.trim();const h=document.querySelector('#main .card h3');if(h)h.textContent=n.trim()||'+'+chatAbierto;const c=D.chats.find(x=>x.wa_id===chatAbierto);if(c)c.nombre=n.trim()}
 async function chatAccion(a){await api('/chats/'+chatAbierto+'/'+a,{method:'POST',body:{}});await cargar();abrirChat(chatAbierto)}
 async function enviar(){const t=$('#tx').value.trim();if(!t)return;await api('/chats/'+chatAbierto+'/enviar',{method:'POST',body:{texto:t}});abrirChat(chatAbierto)}
 function cotizar(){$('#main').innerHTML='<div class="card">'+L('Edad','Edad del conductor. Hace falta: si es joven paga un extra por día.')+'<input id="ce" type="number">'+L('Años de libreta','Antigüedad de la libreta. Hace falta: si es nueva paga un extra por día.')+'<input id="ca" type="number">'+L('Barrio de entrega',HI.barrio)+'<input id="cb">'+
