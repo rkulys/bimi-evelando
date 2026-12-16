@@ -1,6 +1,6 @@
 import { money, type Ajustes } from './config';
 import {
-  actualizarReserva, ahoraTxt, autos, disponibilidad, documentosDe, insertarReserva, leerAjustes, log, ocupadas, reserva, uid,
+  actualizarReserva, ahoraTxt, autos, porHueco, disponibilidad, documentosDe, insertarReserva, leerAjustes, log, ocupadas, reserva, uid,
   type Env, type Reserva,
 } from './db';
 import { aInstante, ahoraLocal, fmtLocal, humano, parseLocal } from './fechas';
@@ -190,7 +190,8 @@ export async function asegurarAuto(env: Env, r: Reserva): Promise<{ ok: true; au
   if (r.auto_id && !occ.has(r.auto_id)) return { ok: true, autoId: r.auto_id };
   const lista = await autos(env);
   const modelo = lista.find((x) => x.id === r.auto_id)?.modelo;
-  const otro = lista.find((x) => x.modelo === modelo && !occ.has(x.id));
+  const otro = porHueco(lista.filter((x) => x.modelo === modelo && !occ.has(x.id)),
+    (await env.DB.prepare(`SELECT auto_id, inicio, fin FROM reservas WHERE estado IN ('pendiente_sena','confirmada') AND id != ?1`).bind(r.id).all<Reserva>()).results, r.inicio, r.fin)[0];
   if (otro) return { ok: true, autoId: otro.id };
   const libres = aj.modelos.filter((m) => lista.some((x) => x.modelo === m.id && !occ.has(x.id))).map((m) => m.nombre);
   return { ok: false, error: `Ya no hay ${nombreModelo(aj, modelo ?? '')} libre en esas fechas.${libres.length ? ` Libres: ${libres.join(', ')}.` : ' No hay ningún auto libre.'}` };

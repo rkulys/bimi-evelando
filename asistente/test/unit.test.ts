@@ -120,3 +120,16 @@ describe('texto de la reserva', () => {
     expect(t).not.toMatch(/\{\w+\}/);
   });
 });
+
+import { porHueco } from '../src/db';
+describe('porHueco', () => {
+  it('elige el auto que encaja justo en el hueco', () => {
+    const autos = [{ id: 'j44' }, { id: 'j86' }];
+    const rs = [
+      { auto_id: 'j44', inicio: '2026-12-15T14:00', fin: '2027-01-04T09:00' },
+      { auto_id: 'j44', inicio: '2027-01-08T12:00', fin: '2027-01-11T09:00' },
+    ];
+    expect(porHueco(autos, rs, '2027-01-04T11:30', '2027-01-08T08:00')[0].id).toBe('j44');
+    expect(porHueco(autos, [], '2027-01-04T11:30', '2027-01-08T08:00')[0].id).toBe('j44');
+  });
+});
