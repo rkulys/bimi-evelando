@@ -73,12 +73,17 @@ export function cedulaLinda(ci?: string): string {
   return `${cuerpo}-${d.slice(-1)}`;
 }
 
+/** 59899123456 → 099 123 456 (celulares de Uruguay); lo demás queda como está. */
+export function telLindo(t: string) {
+  const m = /^\+?598\s?(9\d)\s?(\d{3})\s?(\d{3})(.*)$/.exec(t);
+  return m ? `0${m[1]} ${m[2]} ${m[3]}${m[4]}` : t;
+}
 export function datosPlantilla(aj: Ajustes, r: Reserva, modeloId: string, lib: Record<string, string> = {}) {
   const ini = parseLocal(r.inicio)!, fin = parseLocal(r.fin)!;
   const extranjera = lib.pais && !/^(uruguay|uy)$/i.test(lib.pais.trim());
   const libreta = [extranjera ? lib.pais : lib.departamento, lib.categoria, fechaDoc(lib.vencimiento)].filter(Boolean).join(' ');
   return {
-    nombre: r.nombre ?? '', telefono: (r.telefono ?? '').split('\n').map((x) => x.trim()).filter(Boolean).join(' / '), modelo: nombreModelo(aj, modeloId),
+    nombre: r.nombre ?? '', telefono: (r.telefono ?? '').split('\n').map((x) => telLindo(x.trim())).filter(Boolean).join(' / '), modelo: nombreModelo(aj, modeloId),
     desde: humano(ini), hasta: humano(fin), fechas: `${fechaCorta(ini)} a ${fechaCorta(fin)}`,
     direccion: r.direccion ?? '', barrio: r.barrio ?? '', dias: String(r.dias), total: money(r.total), notas: r.notas ?? '',
     sena: money(aj.sena), resto: money(r.total - aj.sena), horasSena: String(aj.horasParaSena),

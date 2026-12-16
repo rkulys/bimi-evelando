@@ -75,6 +75,7 @@ export const AJUSTES_DEFAULT: Ajustes = {
   plantillaReserva: `✅ *RESERVA APROBADA*
 
 👤 Cliente: {nombre}
+📱 Celular: {telefono}
 🚗 Auto: {modelo}
 💰 Total: {total}
 
