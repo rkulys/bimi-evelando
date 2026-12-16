@@ -29,6 +29,19 @@ label{display:block;font-size:13px;color:var(--muted);margin:8px 0 3px}
 .msg.sistema{background:#fff3df;font-size:13px;margin:4px auto}.msg small{display:block;color:var(--muted);font-size:11px}
 .pre{white-space:pre-wrap;background:#f0fdf4;border:1px solid #cdeed8;border-radius:10px;padding:10px;font-size:15px}
 .hidden{display:none}#modal{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9;display:flex;align-items:flex-end;justify-content:center}#modal>.card{width:100%;max-width:680px;max-height:90vh;overflow:auto;margin:0;border-radius:16px 16px 0 0;padding-bottom:calc(14px + env(safe-area-inset-bottom))}a.btn{display:inline-block;text-align:center;text-decoration:none}.alerta{background:var(--badbg);color:var(--bad);border-radius:10px;padding:8px 10px;margin-top:8px;font-size:14px}h2{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:18px 4px 8px}
+.i{display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;border-radius:50%;background:#e8e8e4;color:#555;font:600 11px/1 Georgia,serif;font-style:italic;cursor:pointer;margin-left:4px;vertical-align:1px}
+.hint{background:#f3f6ff;border:1px solid #dfe6fb;color:#334;border-radius:9px;padding:7px 9px;font-size:13px;margin:2px 0 6px}
+h2.sec{display:flex;justify-content:space-between;align-items:center;cursor:pointer;user-select:none;font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:#444;margin:18px 4px 8px}
+h2.sec .tg{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:8px;background:#fff;border:1px solid var(--line);font-size:18px;color:#333}
+.barra{display:flex;gap:8px;align-items:center;margin:2px 0 4px}.barra>*{white-space:nowrap}.barra select{width:auto;padding:7px 9px}.barra .btn{margin-left:auto;padding:8px 12px}
+.fila{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid #f0f0ec;cursor:pointer}.fila:last-child{border-bottom:0}
+.fila .hora{font-weight:700;min-width:44px;font-variant-numeric:tabular-nums}.dia{font-size:12px;font-weight:700;color:#888;text-transform:uppercase;margin:10px 0 0;letter-spacing:.04em}
+.tira{position:relative;height:16px;border-radius:6px;margin:8px 0 2px;background:#f4f4f1 repeating-linear-gradient(90deg,transparent 0,transparent calc(23.33% - 1px),#ddd calc(23.33% - 1px),#ddd 23.33%)}
+.tira i{position:absolute;top:2px;bottom:2px;border-radius:4px;cursor:pointer}.tira i.c{background:#2fa463}.tira i.p{background:#f0a531}
+.kpi{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}.kpi div{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px}.kpi small{display:block;color:var(--muted);font-size:12px}.kpi b{font-size:17px}
+.barc{height:8px;border-radius:4px;background:#f0f0ec;margin:3px 0 9px;overflow:hidden}.barc i{display:block;height:100%;background:#111;border-radius:4px}
+.per{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}.per button{flex:1;padding:8px 6px;font-size:13px}
+.tiraeje{display:flex;justify-content:space-between;font-size:11px;color:#999}.ley{font-size:12px;color:#888}.ley b{display:inline-block;width:10px;height:10px;border-radius:3px;vertical-align:-1px;margin:0 3px 0 8px}
 </style></head><body>
 <header><b style="display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:15px;min-width:0;overflow:hidden;flex:1"><img src="logo.png" alt="" width="22" height="22">Don Andrés Rent a Car <span id="tel" style="font-weight:400;color:#666;font-size:13px">098 098 098</span></b><span id="estado" class="badge"></span></header>
 <main id="main"><div class="card">Cargando…</div></main>
@@ -37,11 +50,12 @@ label{display:block;font-size:13px;color:var(--muted);margin:8px 0 3px}
  <button data-v="aprobar"><span class="n">✅</span>Aprobar</button>
  <button data-v="reservas"><span class="n">📅</span>Reservas</button>
  <button data-v="cotizar"><span class="n">💲</span>Cotizar</button>
+ <button data-v="cuentas"><span class="n">📊</span>Cuentas</button>
  <button data-v="ajustes"><span class="n">⚙️</span>Ajustes</button>
 </nav>
 <script>
 const B="";const $=s=>document.querySelector(s);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const money=n=>'$'+Math.round(n||0).toLocaleString('es-UY').replace(/,/g,'.');
+const money=n=>(n<0?'-':'')+'$'+Math.abs(Math.round(n||0)).toLocaleString('es-UY').replace(/,/g,'.');
 const DIAS=['dom','lun','mar','mié','jue','vie','sáb'];
 const f=s=>{if(!s)return'';const d=new Date(s.slice(0,16)+':00Z');return DIAS[d.getUTCDay()]+' '+d.getUTCDate()+'/'+(d.getUTCMonth()+1)+' '+s.slice(11,16)};
 let K=new URLSearchParams(location.search).get('k')||localStorage.getItem('k');
@@ -52,11 +66,31 @@ let DV=+(localStorage.getItem('dv')??7);
 function reciente(t){if(!DV||!t)return true;return (new Date(D.ahora+'Z')-new Date(String(t).slice(0,16)+'Z'))/864e5<=DV}
 function selDias(){return '<select onchange="cambiarDias(this.value)" style="width:auto;margin:0 0 10px">'+[[3,'Últimos 3 días'],[7,'Últimos 7 días'],[15,'Últimos 15 días'],[30,'Últimos 30 días'],[0,'Todos']].map(([v,t])=>'<option value="'+v+'"'+(v===DV?' selected':'')+'>'+t+'</option>').join('')+'</select>'}
 function cambiarDias(v){DV=+v;localStorage.setItem('dv',DV);ver(V)}
+function tg(e){e.closest('label').nextElementSibling.classList.toggle('hidden')}
+function L(t,h){return '<label>'+t+(h?'<span class="i" onclick="tg(this)">i</span>':'')+'</label>'+(h?'<div class="hint hidden">'+h+'</div>':'')}
+function sec(id,t,body,abierto){const g=localStorage.getItem('sec_'+id);const on=g===null?abierto!==false:g==='1';
+ return '<h2 class="sec" data-s="'+id+'" onclick="plegar(this)"><span>'+t+'</span><span class="tg">'+(on?'−':'+')+'</span></h2><div id="s_'+id+'"'+(on?'':' class="hidden"')+'>'+body+'</div>'}
+function plegar(h){const id=h.dataset.s,d=document.getElementById('s_'+id),cerrado=d.classList.toggle('hidden');localStorage.setItem('sec_'+id,cerrado?'0':'1');h.querySelector('.tg').textContent=cerrado?'+':'−'}
+const ms=s=>new Date(String(s).slice(0,16)+':00Z').getTime();
+function nomDia(d){const h=D.ahora.slice(0,10);if(d===h)return 'Hoy';if(ms(d+'T00:00')-ms(h+'T00:00')===864e5)return 'Mañana';const x=new Date(d+'T00:00:00Z');return DIAS[x.getUTCDay()]+' '+x.getUTCDate()+'/'+(x.getUTCMonth()+1)}
 function ocultos(n){return n?'<div class="muted">'+n+' más antiguos ocultos por el filtro de días.</div>':''}
 async function api(p,o={}){const r=await fetch(B+'/api'+p,{...o,headers:{authorization:'Bearer '+K,'content-type':'application/json'},body:o.body?JSON.stringify(o.body):undefined});
  const j=await r.json().catch(()=>({}));if(r.status===401){pedirClave();throw new Error('clave')}if(!r.ok&&j.error)alert(j.error);return j}
 function pedirClave(){$('#main').innerHTML='<div class="card"><h3>Ingresá la clave del panel</h3><input id="k" type="password"><div class="row"><button class="btn" onclick="K=document.getElementById(\\'k\\').value;localStorage.setItem(\\'k\\',K);cargar()">Entrar</button></div></div>'}
 async function cargar(){if(!K)return pedirClave();D=await api('/resumen');$('#tel').textContent=D.ajustes.telefono||'';$('#estado').textContent=D.copiloto?'Copiloto':(D.ajustes.botActivo?'Asistente activo':'Asistente apagado');$('#estado').className='badge '+(D.copiloto||D.ajustes.botActivo?'ok':'bad');ver(V)}
+const HI={auto:'El auto exacto. Los números del final son los de la matrícula. Si está ocupado en esas fechas no te deja guardar.',
+ desde:'Día y hora en que le llevamos el auto al cliente. Solo de lunes a viernes.',
+ hasta:'Día y hora en que retiramos el auto. Lo normal es a las 8:00 (como mucho a las 9:00). Solo de lunes a viernes.',
+ nombre:'Nombre y apellido de quien maneja. Si alquila para otra persona, los datos del conductor.',
+ tel:'Celular con WhatsApp, ej. 099 123 456. Sirve para abrir el chat desde la reserva.',
+ edad:'Edad del conductor. Si es menor de la edad de Ajustes, paga un extra por día.',
+ lib:'Años que tiene la libreta. Si tiene menos que lo de Ajustes, paga un extra por día.',
+ dir:'Dónde le llevamos el auto: calle, número y esquina. Si es turista, donde se queda.',
+ barrio:'Con el barrio se calcula el envío: recargo si es lejos, y gratis desde 7 días en barrios cerca de Pocitos.',
+ total:'Dejalo vacío y se calcula solo con los precios de Ajustes. Poné un número solo si acordaste otro precio.',
+ notas:'Lo que quieras recordar (acuerdos, horario especial, sillita…). El cliente no lo ve.',
+ cobrado:'Todo lo que ya pagó, sumado (seña + resto). Si la reserva estaba pendiente y ponés un monto, queda confirmada. Al cliente no se le manda nada.',
+ como:'Cómo y cuándo pagó, ej. Stripe 15/12 13:45, efectivo, transferencia BROU.'};
 const auto=id=>D.autos.find(a=>a.id===id)?.nombre||id;
 const EST={pendiente_docs:['warn','Faltan documentos'],pendiente_aprobacion:['warn','Para aprobar'],pendiente_sena:['warn','Esperando seña'],vencida:['bad','Seña vencida'],confirmada:['ok','Confirmada'],cancelada:['','Cancelada'],rechazada:['bad','Rechazada']};
 const TIPO={libreta_frente:'Libreta frente',libreta_dorso:'Libreta dorso',constancia_domicilio:'Domicilio',comprobante_sena:'Seña'};
@@ -83,15 +117,15 @@ function tarjeta(r,acciones){const [c,t]=EST[r.estado]||['',r.estado];
  (r.docs?.length?'<div class="docs">'+r.docs.map(d=>{const dt=d.datos?JSON.parse(d.datos):{};return '<a href="'+B+'/api/doc/'+d.id+'?k='+K+'" target="_blank">'+(d.mime.startsWith('image/')?'<img src="'+B+'/api/doc/'+d.id+'?k='+K+'">':'<div class="card">📄 PDF</div>')+'<span>'+(d.alertas?'⚠️ ':'')+(TIPO[d.tipo]||'No válido')+(dt.vencimiento?' · vence '+esc(dt.vencimiento):'')+'</span></a>'}).join('')+'</div>':'')+
  (r.autoOcupado?'<div class="alerta">🚫 El auto de esta reserva ya no está libre en esas fechas (se reservó para otro cliente).</div>':'')+alertas(r)+(r.docs?.some(d=>d.observaciones)?'<div class="muted">⚠️ '+r.docs.filter(d=>d.observaciones).map(d=>esc(d.observaciones)).join(' · ')+'</div>':'')+
  (acciones?'<div class="row">'+acciones+'</div>':'')+'</div>'}
-function ver(v){V=v;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));({atender,aprobar,reservas,chats,cotizar,ajustes})[v]();scrollTo(0,0)}
+function ver(v){V=v;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));({atender,aprobar,reservas,chats,cotizar,cuentas,ajustes})[v]();scrollTo(0,0)}
 function aprobar(){const pa=D.reservas.filter(r=>r.estado==='pendiente_aprobacion'),pdTodas=D.reservas.filter(r=>r.estado==='pendiente_docs'),pd=pdTodas.filter(r=>reciente(r.actualizado)),ps=D.reservas.filter(r=>r.estado==='pendiente_sena'),pv=D.reservas.filter(r=>r.estado==='vencida');
  const atencion=D.chats.filter(c=>c.atencion);
- $('#main').innerHTML=(atencion.length?'<h2>Te necesitan</h2>'+atencion.map(c=>'<div class="card" onclick="abrirChat(\\''+c.wa_id+'\\')"><h3>🙋 '+esc(c.nombre||c.wa_id)+'</h3><div class="muted">'+esc(c.atencion)+'</div></div>').join(''):'')+
- '<h2>Para aprobar</h2>'+(pa.map(r=>tarjeta(r,'<button class="btn" onclick="ap(\\''+r.id+'\\')">Aprobar y enviar</button><button class="btn r" onclick="rech(\\''+r.id+'\\')">Rechazar</button>')).join('')||'<div class="muted">Nada para aprobar.</div>')+
- '<h2>Esperando seña</h2>'+(ps.map(r=>tarjeta(r,'<button class="btn" onclick="sena(\\''+r.id+'\\')">Seña recibida</button><button class="btn s" onclick="cancelar(\\''+r.id+'\\')">Liberar auto</button>')).join('')||'<div class="muted">Ninguna.</div>')+
- (pv.length?'<h2>Seña vencida (auto liberado)</h2>'+pv.map(r=>tarjeta(r,'<button class="btn s" onclick="sena(\\''+r.id+'\\')">Pagó igual</button><button class="btn r" onclick="cancelar(\\''+r.id+'\\')">Descartar</button>')).join(''):'')+
- '<h2>Esperando documentos</h2>'+selDias()+ocultos(pdTodas.length-pd.length)+(pd.map(r=>tarjeta(r,'<button class="btn" onclick="ap(\\''+r.id+'\\',1)">Aprobar igual</button><button class="btn s" onclick="cancelar(\\''+r.id+'\\')">Descartar</button>')).join('')||'<div class="muted">Ninguna.</div>')+
- '<h2>Avisos</h2>'+(D.avisos.map(a=>'<div class="card muted"><small>'+f(a.ts)+'</small><br>'+esc(a.texto)+'</div>').join('')||'<div class="muted">Sin avisos.</div>')}
+ $('#main').innerHTML=(atencion.length?sec('nec','🙋 Te necesitan ('+atencion.length+')',atencion.map(c=>'<div class="card" onclick="abrirChat(\\''+c.wa_id+'\\')"><h3>🙋 '+esc(c.nombre||c.wa_id)+'</h3><div class="muted">'+esc(c.atencion)+'</div></div>').join('')):'')+
+ sec('pa','Para aprobar ('+pa.length+')',pa.map(r=>tarjeta(r,'<button class="btn" onclick="ap(\\''+r.id+'\\')">Aprobar y enviar</button><button class="btn r" onclick="rech(\\''+r.id+'\\')">Rechazar</button>')).join('')||'<div class="muted">Nada para aprobar.</div>')+
+ sec('ps','Esperando seña ('+ps.length+')',ps.map(r=>tarjeta(r,'<button class="btn" onclick="sena(\\''+r.id+'\\')">Seña recibida</button><button class="btn s" onclick="verReserva(\\''+r.id+'\\')">Registrar pago</button><button class="btn s" onclick="cancelar(\\''+r.id+'\\')">Liberar auto</button>')).join('')||'<div class="muted">Ninguna.</div>')+
+ (pv.length?sec('pv','Seña vencida, auto liberado ('+pv.length+')',pv.map(r=>tarjeta(r,'<button class="btn s" onclick="sena(\\''+r.id+'\\')">Pagó igual</button><button class="btn r" onclick="cancelar(\\''+r.id+'\\')">Descartar</button>')).join('')):'')+
+ sec('pd','Esperando documentos ('+pd.length+')',selDias()+ocultos(pdTodas.length-pd.length)+(pd.map(r=>tarjeta(r,'<button class="btn" onclick="ap(\\''+r.id+'\\',1)">Aprobar igual</button><button class="btn s" onclick="cancelar(\\''+r.id+'\\')">Descartar</button>')).join('')||'<div class="muted">Ninguna.</div>'))+
+ sec('av','Avisos ('+D.avisos.length+')',D.avisos.map(a=>'<div class="card muted"><small>'+f(a.ts)+'</small><br>'+esc(a.texto)+'</div>').join('')||'<div class="muted">Sin avisos.</div>',false)}
 async function ap(id,igual){if(!confirm(igual?'Todavía le faltan cosas (mirá la tarjeta). ¿Aprobar igual?':'¿Aprobar? El cliente recibe la reserva y los datos para la seña.'))return;const r=await api('/reservas/'+id+'/aprobar'+(igual?'?igual=1':''),{method:'POST'});
  const w=D.reservas.find(x=>x.id===id)?.wa_id;if(r.texto&&(r.wa||r.error))mostrarEnvio('Mandale la reserva y después la SOLICITUD DE PAGO de la seña (📎 → Pago en WhatsApp). Desde ahora corren las '+D.ajustes.horasParaSena+' horas.',r.texto,r.wa,w);else if(r.ok)alert('Aprobada y enviada ✓');cargar()}
 async function sena(id){if(!confirm('¿Ya verificaste la transferencia de la seña?'))return;const r=await api('/reservas/'+id+'/sena',{method:'POST'});
@@ -100,21 +134,44 @@ async function rech(id){const msg=prompt('Mensaje para el cliente (vacío para n
  const r=await api('/reservas/'+id+'/rechazar',{method:'POST',body:{mensaje:msg||undefined}});if(r.wa)mostrarEnvio('Mandale el mensaje',msg,r.wa,D.reservas.find(x=>x.id===id)?.wa_id);cargar()}
 async function cancelar(id){if(!confirm('¿Cancelar esta reserva y liberar el auto?'))return;await api('/reservas/'+id+'/cancelar',{method:'POST',body:{}});cargar()}
 async function copiarTexto(id){const r=await api('/reservas/'+id+'/texto',{method:'POST'});await navigator.clipboard.writeText(r.texto).catch(()=>prompt('Texto:',r.texto));alert('Copiado')}
-function reservas(){const act=D.reservas.filter(r=>r.estado==='confirmada').sort((a,b)=>a.inicio.localeCompare(b.inicio));
- const hoy=D.ahora.slice(0,10);
- const porAuto=D.autos.map(a=>{const rs=D.reservas.filter(r=>r.auto_id===a.id&&['confirmada','pendiente_sena','pendiente_aprobacion','pendiente_docs'].includes(r.estado)&&r.fin>=D.ahora);
-  return '<div class="card"><h3>'+esc(a.nombre)+'</h3>'+(rs.map(r=>'<div class="muted" style="cursor:pointer;text-decoration:underline" onclick="verReserva(\\''+r.id+'\\')">'+(r.estado==='confirmada'?'●':'○')+' '+f(r.inicio)+' → '+f(r.fin)+' · '+esc(r.nombre)+'</div>').join('')||'<div class="muted">Libre</div>')+'</div>'}).join('');
- $('#main').innerHTML='<h2>Por auto</h2>'+porAuto+'<h2>Confirmadas</h2>'+(act.map(r=>tarjeta(r,'<button class="btn" onclick="verReserva(\\''+r.id+'\\')">Ver / editar</button><button class="btn s" onclick="copiarTexto(\\''+r.id+'\\')">Copiar texto</button><button class="btn r" onclick="cancelar(\\''+r.id+'\\')">Cancelar</button>')).join('')||'<div class="muted">Ninguna.</div>')+
- '<h2>Nueva reserva manual</h2><div class="card"><label>Auto</label><select id="na">'+D.autos.map(a=>'<option value="'+a.id+'">'+esc(a.nombre)+'</option>').join('')+'</select>'+
- '<label>Desde</label><input id="nd" type="datetime-local"><label>Hasta</label><input id="nh" type="datetime-local"><label>Nombre</label><input id="nn"><label>Teléfono</label><input id="nt" type="tel"><label>Edad</label><input id="ne" type="number"><label>Años de libreta</label><input id="nl" type="number">'+
- '<label>Dirección</label><input id="ndir"><label>Barrio</label><input id="nb"><label>Total (vacío = calcular)</label><input id="ntot" type="number">'+
- '<div class="row"><button class="btn" onclick="nueva()">Guardar</button></div></div>'}
+let ORD=localStorage.getItem('ord')||'inicio';
+function cambiarOrden(v){ORD=v;localStorage.setItem('ord',v);reservas()}
+const ACT=['confirmada','pendiente_sena','pendiente_aprobacion','pendiente_docs'];
+function badgeR(r){const [c,t]=EST[r.estado]||['',r.estado];return '<span class="badge '+c+'">'+t+'</span>'}
+function pagoCorto(r){const p=r.pagado||0;return p?(p>=r.total?' · 💵 pago todo':' · 💵 pagó '+money(p)):''}
+function filaR(r){return '<div class="fila" onclick="verReserva(\\''+r.id+'\\')"><span style="flex:1;min-width:0"><b>'+esc(r.nombre||r.wa_id)+'</b> '+badgeR(r)+'<br><span class="muted">'+esc(auto(r.auto_id))+' · 🚗 '+f(r.inicio)+' → 🔙 '+f(r.fin)+pagoCorto(r)+'</span></span><b>'+money(r.total)+'</b></div>'}
+function agenda(act){const hoy=D.ahora.slice(0,10),lim=ms(hoy+'T00:00')+15*864e5,ev=[];
+ act.forEach(r=>{if(r.inicio.slice(0,10)>=hoy&&ms(r.inicio)<lim)ev.push({t:r.inicio,tipo:'Entrega',ic:'🚗',r});if(r.fin.slice(0,10)>=hoy&&ms(r.fin)<lim)ev.push({t:r.fin,tipo:'Devolución',ic:'🔙',r})});
+ ev.sort((a,b)=>a.t.localeCompare(b.t));if(!ev.length)return '<div class="muted">Nada en los próximos 14 días.</div>';
+ let dia='',h='';ev.forEach(e=>{const d=e.t.slice(0,10);if(d!==dia){dia=d;h+='<div class="dia">'+nomDia(d)+'</div>'}
+  h+='<div class="fila" onclick="verReserva(\\''+e.r.id+'\\')"><span class="hora">'+e.t.slice(11,16)+'</span><span style="flex:1;min-width:0">'+e.ic+' <b>'+e.tipo+'</b> · '+esc(e.r.nombre||e.r.wa_id)+'<br><span class="muted">'+esc(auto(e.r.auto_id))+(e.r.direccion?' · '+esc([e.r.direccion,e.r.barrio].filter(Boolean).join(', ')):'')+'</span></span>'+(e.r.estado==='confirmada'?'':badgeR(e.r))+'</div>'});
+ return '<div class="card" style="padding:4px 14px 8px">'+h+'</div>'}
+function tira(rs){const t0=ms(D.ahora.slice(0,10)+'T00:00'),span=30*864e5;
+ return '<div class="tira">'+rs.map(r=>{const a=Math.max(0,(ms(r.inicio)-t0)/span*100),b=Math.min(100,(ms(r.fin)-t0)/span*100);if(b<=0||a>=100)return '';
+  return '<i class="'+(r.estado==='confirmada'?'c':'p')+'" style="left:'+a.toFixed(2)+'%;width:'+Math.max(1.5,b-a).toFixed(2)+'%" title="'+esc(r.nombre||'')+'" onclick="verReserva(\\''+r.id+'\\')"></i>'}).join('')+'</div><div class="tiraeje"><span>hoy</span><span>+1 sem</span><span>+2</span><span>+3</span><span>+30 días</span></div>'}
+function reservas(){const cmp=(a,b)=>a[ORD].localeCompare(b[ORD]);
+ const act=D.reservas.filter(r=>ACT.includes(r.estado)&&r.fin>=D.ahora).sort(cmp);
+ const otras=D.reservas.filter(r=>!act.includes(r)).sort((a,b)=>b.inicio.localeCompare(a.inicio));
+ const porAuto='<div class="ley"><b style="background:#2fa463"></b>confirmada<b style="background:#f0a531"></b>pendiente · próximos 30 días</div>'+D.autos.map(a=>{const rs=act.filter(r=>r.auto_id===a.id);
+  return '<div class="card"><div style="display:flex;justify-content:space-between"><h3>'+esc(a.nombre)+'</h3>'+(rs.length?'<span class="muted">'+rs.length+' reserva'+(rs.length>1?'s':'')+'</span>':'<span class="badge ok">Libre</span>')+'</div>'+tira(rs)+
+  rs.map(filaR).join('')+'</div>'}).join('');
+ $('#main').innerHTML='<div class="barra"><span class="muted">Ordenar por</span><select onchange="cambiarOrden(this.value)"><option value="inicio"'+(ORD==='inicio'?' selected':'')+'>Fecha de entrega</option><option value="fin"'+(ORD==='fin'?' selected':'')+'>Fecha de devolución</option></select><button class="btn" onclick="abrirNueva()">＋ Nueva</button></div>'+
+  sec('agenda','Próximos 14 días',agenda(act))+
+  sec('autos','Por auto',porAuto)+
+  sec('lista','Reservas activas ('+act.length+')',act.length?'<div class="card" style="padding:4px 14px">'+act.map(filaR).join('')+'</div>':'<div class="muted">Ninguna.</div>')+
+  (otras.length?sec('otras','Pasadas y canceladas ('+otras.length+')','<div class="card" style="padding:4px 14px">'+otras.map(filaR).join('')+'</div>',false):'')+
+  sec('nueva','＋ Nueva reserva manual','<div class="card">'+L('Auto',HI.auto)+'<select id="na">'+D.autos.map(a=>'<option value="'+a.id+'">'+esc(a.nombre)+'</option>').join('')+'</select>'+
+  L('Desde',HI.desde)+'<input id="nd" type="datetime-local">'+L('Hasta',HI.hasta)+'<input id="nh" type="datetime-local">'+L('Nombre',HI.nombre)+'<input id="nn">'+L('Teléfono',HI.tel)+'<input id="nt" type="tel" placeholder="099 123 456">'+
+  L('Edad',HI.edad)+'<input id="ne" type="number">'+L('Años de libreta',HI.lib)+'<input id="nl" type="number">'+
+  L('Dirección',HI.dir)+'<input id="ndir">'+L('Barrio',HI.barrio)+'<input id="nb">'+L('Total (vacío = calcular)',HI.total)+'<input id="ntot" type="number">'+
+  '<div class="row"><button class="btn" onclick="nueva()">Guardar</button></div></div>',false)}
+function abrirNueva(){localStorage.setItem('sec_nueva','1');reservas();document.getElementById('s_nueva').scrollIntoView({behavior:'smooth'})}
 async function nueva(){const g=i=>document.getElementById(i).value;const r=await api('/reservas',{method:'POST',body:{auto_id:g('na'),modelo:D.autos.find(a=>a.id===g('na')).modelo,desde:g('nd'),hasta:g('nh'),nombre:g('nn'),telefono:g('nt'),edad:g('ne'),antiguedad:g('nl'),direccion:g('ndir'),barrio:g('nb'),total:g('ntot')||undefined}});
  if(r.ok){alert('Guardada: '+money(r.reserva.total));cargar()}}
 function tel(s){let d=String(s||'').replace(/\\D/g,'');if(/^09\\d{7}$/.test(d))d='598'+d.slice(1);else if(/^9\\d{7}$/.test(d))d='598'+d;return d}
-function atender(){$('#main').innerHTML='<div class="card"><h3>Atender un cliente</h3><label>Celular del cliente</label><input id="at" type="tel" placeholder="099 123 456">'+
- '<label>Nombre (opcional)</label><input id="an"><div class="row"><button class="btn" onclick="nuevoChat()">Abrir</button></div></div>'+
- '<h2>Recientes</h2>'+selDias()+'<input id="busca" placeholder="Buscar por nombre o número" oninput="filtrarChats(this.value)" style="margin-bottom:10px">'+ocultos(D.chats.filter(c=>!reciente(c.ultimo)).length)+D.chats.filter(c=>reciente(c.ultimo)).map(c=>'<div class="card chat" data-q="'+esc(((c.nombre||'')+' '+c.wa_id).toLowerCase())+'" onclick="abrirChat(\\''+c.wa_id+'\\')"><div style="display:flex;justify-content:space-between"><h3>'+esc(c.nombre||('+'+c.wa_id))+'</h3><span class="muted">'+f(c.ultimo)+'</span></div>'+(c.atencion?'<span class="badge bad">'+esc(c.atencion)+'</span>':'')+'</div>').join('')}
+function atender(){$('#main').innerHTML='<div class="card"><h3>Atender un cliente</h3>'+L('Celular del cliente','El número del cliente, como aparece en WhatsApp. Puede ser 099… o +598…. Si ya existe, se abre su conversación.')+'<input id="at" type="tel" placeholder="099 123 456">'+
+ L('Nombre (opcional)','Para reconocerlo en la lista de Recientes.')+'<input id="an"><div class="row"><button class="btn" onclick="nuevoChat()">Abrir</button></div></div>'+
+ '<h2 class="sec" style="cursor:default"><span>Recientes</span></h2>'+selDias()+'<input id="busca" placeholder="Buscar por nombre o número" oninput="filtrarChats(this.value)" style="margin-bottom:10px">'+ocultos(D.chats.filter(c=>!reciente(c.ultimo)).length)+D.chats.filter(c=>reciente(c.ultimo)).map(c=>'<div class="card chat" data-q="'+esc(((c.nombre||'')+' '+c.wa_id).toLowerCase())+'" onclick="abrirChat(\\''+c.wa_id+'\\')"><div style="display:flex;justify-content:space-between"><h3>'+esc(c.nombre||('+'+c.wa_id))+'</h3><span class="muted">'+f(c.ultimo)+'</span></div>'+(c.atencion?'<span class="badge bad">'+esc(c.atencion)+'</span>':'')+'</div>').join('')}
 function filtrarChats(q){q=q.toLowerCase().replace(/^0/,'').replace(/\\s/g,'');document.querySelectorAll('.card.chat').forEach(e=>{e.style.display=!q||e.dataset.q.replace(/\\s/g,'').includes(q)?'':'none'})}
 function nuevoChat(){const w=tel($('#at').value);if(w.length<8)return alert('Revisá el número');chatAbierto=w;window._nombre=$('#an').value;abrirChat(w)}
 async function subir(input){const w=chatAbierto;for(const file of input.files){$('#subs').insertAdjacentHTML('beforeend','<div class="muted">Subiendo '+esc(file.name)+'…</div>');
@@ -137,10 +194,10 @@ async function abrirChat(w){chatAbierto=w;V='atender';subidos=[];const r=await a
  '<div class="card" style="margin-top:10px"><textarea id="tx" rows="3" placeholder="Escribir como el negocio…"></textarea><div class="row"><button class="btn" onclick="enviar()">Enviar</button></div></div>');scrollTo(0,document.body.scrollHeight)}
 async function chatAccion(a){await api('/chats/'+chatAbierto+'/'+a,{method:'POST',body:{}});await cargar();abrirChat(chatAbierto)}
 async function enviar(){const t=$('#tx').value.trim();if(!t)return;await api('/chats/'+chatAbierto+'/enviar',{method:'POST',body:{texto:t}});abrirChat(chatAbierto)}
-function cotizar(){$('#main').innerHTML='<div class="card"><label>Edad</label><input id="ce" type="number"><label>Años de libreta</label><input id="ca" type="number"><label>Barrio de entrega</label><input id="cb">'+
- '<label>Desde</label><div class="row" style="margin:0"><input id="cd" type="date" style="flex:2"><input id="cdh" type="time" value="11:30" style="flex:1"></div>'+
- '<label>Hasta</label><div class="row" style="margin:0"><input id="ch" type="date" style="flex:2"><input id="chh" type="time" value="'+esc(D.ajustes.horaDevolucion||'08:00')+'" style="flex:1"></div>'+
- '<div class="row"><button class="btn" onclick="cot()">Cotizar</button></div></div><div id="cr"></div><h2>Últimas cotizaciones</h2><div id="hist" class="muted">Cargando…</div>';historial()}
+function cotizar(){$('#main').innerHTML='<div class="card">'+L('Edad','Edad del conductor. Hace falta: si es joven paga un extra por día.')+'<input id="ce" type="number">'+L('Años de libreta','Antigüedad de la libreta. Hace falta: si es nueva paga un extra por día.')+'<input id="ca" type="number">'+L('Barrio de entrega',HI.barrio)+'<input id="cb">'+
+ L('Desde','Día y hora de entrega. Por defecto 11:30.')+'<div class="row" style="margin:0"><input id="cd" type="date" style="flex:2"><input id="cdh" type="time" value="11:30" style="flex:1"></div>'+
+ L('Hasta','Día y hora de devolución. Por defecto '+esc(D.ajustes.horaDevolucion||'08:00')+'.')+'<div class="row" style="margin:0"><input id="ch" type="date" style="flex:2"><input id="chh" type="time" value="'+esc(D.ajustes.horaDevolucion||'08:00')+'" style="flex:1"></div>'+
+ '<div class="row"><button class="btn" onclick="cot()">Cotizar</button></div></div><div id="cr"></div>'+sec('hist','Últimas cotizaciones','<div id="hist" class="muted">Cargando…</div>');historial()}
 async function historial(){const r=await api('/cotizaciones');const l=r.cotizaciones||[];
  $('#hist').innerHTML=l.length?l.map((c,i)=>'<div class="card" style="cursor:pointer" onclick="repetir('+i+')"><div style="display:flex;justify-content:space-between"><b>'+f(c.desde)+' → '+f(c.hasta)+'</b><b>'+money(c.total)+'</b></div><div class="muted">'+c.dias+' días · '+esc(c.barrio||'sin barrio')+' · '+(c.edad??'?')+' años · libreta '+(c.antiguedad??'?')+' · '+esc(c.quien)+' · '+f(c.ts)+'</div></div>').join(''):'Todavía no hay.';window._hist=l}
 function repetir(i){const c=window._hist[i];$('#ce').value=c.edad??'';$('#ca').value=c.antiguedad??'';$('#cb').value=c.barrio||'';$('#cd').value=c.desde.slice(0,10);$('#cdh').value=c.desde.slice(11,16);$('#ch').value=c.hasta.slice(0,10);$('#chh').value=c.hasta.slice(11,16);scrollTo(0,0)}
@@ -150,32 +207,62 @@ async function cot(){if(!$('#cd').value||!$('#ch').value)return alert('Elegí la
  r.disponibilidad.map(d=>'<div class="muted">'+esc(d.nombre)+': '+(d.libres.length?'<span class="badge ok">'+d.libres.length+' libre(s)</span>':'<span class="badge bad">ocupado</span>')+'</div>').join('')+'</div>';historial()}
 function verReserva(id){const r=D.reservas.find(x=>x.id===id);if(!r)return alert('No la encuentro; recargá la página.');V='reservas';
  const v=(k)=>esc(r[k]??'');
- $('#main').innerHTML=tarjeta(r,'')+'<div class="card"><h3>Pago</h3><label>Cobrado hasta ahora</label><input id="pm" type="number" value="'+(r.pagado||'')+'" placeholder="0"><label>Cómo y cuándo</label><input id="pn" value="'+v('pago_nota')+'" placeholder="Ej: Stripe 15/12 13:45">'+
- '<div class="row"><button class="btn" onclick="pagoTodo(window._rid)">Pagó todo</button><button class="btn s" onclick="guardarPago(window._rid)">Guardar pago</button></div></div>'+'<div class="card"><h3>Editar</h3><label>Auto</label><select id="ea">'+D.autos.map(a=>'<option value="'+a.id+'"'+(a.id===r.auto_id?' selected':'')+'>'+esc(a.nombre)+'</option>').join('')+'</select>'+
- '<label>Desde</label><input id="ed" type="datetime-local" value="'+v('inicio')+'"><label>Hasta</label><input id="eh" type="datetime-local" value="'+v('fin')+'">'+
- '<label>Nombre</label><input id="en" value="'+v('nombre')+'"><label>Teléfono</label><input id="et" type="tel" value="'+esc(r.telefono||r.wa_id||'')+'">'+
- '<label>Dirección</label><input id="edir" value="'+v('direccion')+'"><label>Barrio</label><input id="eb" value="'+v('barrio')+'">'+
- '<label>Total (vacío = recalcular)</label><input id="etot" type="number" value="'+v('total')+'"><label>Notas</label><textarea id="eno" rows="3">'+v('notas')+'</textarea>'+
- '<div class="row"><button class="btn" onclick="guardarReserva(window._rid)">Guardar cambios</button><button class="btn s" onclick="copiarTexto(window._rid)">Copiar texto</button><button class="btn s" onclick="ver(V)">Volver</button></div></div>';window._rid=id;scrollTo(0,0)}
+ $('#main').innerHTML='<div class="barra"><button class="btn s" style="margin-left:0" onclick="ver(V)">← Volver</button></div>'+tarjeta(r,'')+
+ sec('rpago','💵 Pago','<div class="card">'+L('Cobrado hasta ahora',HI.cobrado)+'<input id="pm" type="number" value="'+(r.pagado||'')+'" placeholder="0">'+L('Cómo y cuándo',HI.como)+'<input id="pn" value="'+v('pago_nota')+'" placeholder="Ej: Stripe 15/12 13:45">'+
+ '<div class="row"><button class="btn" onclick="pagoTodo(window._rid)">Pagó todo</button><button class="btn s" onclick="guardarPago(window._rid)">Guardar pago</button></div></div>')+
+ sec('reditar','✏️ Editar','<div class="card">'+L('Auto',HI.auto)+'<select id="ea">'+D.autos.map(a=>'<option value="'+a.id+'"'+(a.id===r.auto_id?' selected':'')+'>'+esc(a.nombre)+'</option>').join('')+'</select>'+
+ L('Desde',HI.desde)+'<input id="ed" type="datetime-local" value="'+v('inicio')+'">'+L('Hasta',HI.hasta)+'<input id="eh" type="datetime-local" value="'+v('fin')+'">'+
+ L('Nombre',HI.nombre)+'<input id="en" value="'+v('nombre')+'">'+L('Teléfono',HI.tel)+'<input id="et" type="tel" value="'+esc(r.telefono||r.wa_id||'')+'">'+
+ L('Dirección',HI.dir)+'<input id="edir" value="'+v('direccion')+'">'+L('Barrio',HI.barrio)+'<input id="eb" value="'+v('barrio')+'">'+
+ L('Total (vacío = recalcular)',HI.total)+'<input id="etot" type="number" value="'+v('total')+'">'+L('Notas',HI.notas)+'<textarea id="eno" rows="3">'+v('notas')+'</textarea>'+
+ '<div class="row"><button class="btn" onclick="guardarReserva(window._rid)">Guardar cambios</button><button class="btn s" onclick="copiarTexto(window._rid)">Copiar texto</button></div></div>',false)+
+ (ACT.includes(r.estado)?'<div class="row" style="margin:14px 0"><button class="btn r" onclick="cancelarVer(window._rid)">Cancelar reserva</button></div>':'');window._rid=id;scrollTo(0,0)}
+async function cancelarVer(id){if(!confirm('¿Cancelar esta reserva y liberar el auto?'))return;await api('/reservas/'+id+'/cancelar',{method:'POST',body:{}});await cargar();ver('reservas')}
 function pagoTodo(id){const r=D.reservas.find(x=>x.id===id);$('#pm').value=r.total;guardarPago(id)}
 async function guardarPago(id){const r=await api('/reservas/'+id+'/pago',{method:'POST',body:{monto:$('#pm').value||0,nota:$('#pn').value}});if(r.ok){await cargar();verReserva(id)}else alert(r.error||'No se pudo guardar')}
 async function guardarReserva(id){const g=i=>$('#'+i).value;const r=await api('/reservas/'+id,{method:'PUT',body:{auto_id:g('ea'),inicio:g('ed'),fin:g('eh'),nombre:g('en'),telefono:g('et'),direccion:g('edir'),barrio:g('eb'),total:g('etot'),notas:g('eno')}});
  if(r.ok){alert('Guardado: '+money(r.reserva.total));await cargar();verReserva(id)}}
 function ajustes(){const a=D.ajustes;$('#main').innerHTML=(D.copiloto?'':'<div class="card"><h3>Asistente</h3><div class="row"><button class="btn '+(a.botActivo?'r':'')+'" onclick="guardar({botActivo:'+(!a.botActivo)+'})">'+(a.botActivo?'Apagar asistente':'Encender asistente')+'</button></div></div>')+
- '<div class="card"><h3>Seña</h3><label>Monto de la seña</label><input id="b1" type="number" value="'+a.sena+'"><label>Horas para pagar la seña (desde que enviás la reserva)</label><input id="b4" type="number" value="'+a.horasParaSena+'">'+
- '<label>Extra por día si es joven o con poca antigüedad</label><input id="b2" type="number" value="'+a.extraJovenPorDia+'"><label>Edad desde la que no se cobra el extra</label><input id="b3" type="number" value="'+a.edadSinExtra+'"><label>Años de libreta desde los que no se cobra el extra</label><input id="b8" type="number" value="'+a.antiguedadSinExtra+'">'+
- '<label>Barrios cerca de Pocitos (envío gratis desde 7 días), separados por coma</label><textarea id="b5" rows="4">'+esc(a.barriosCerca.join(', '))+'</textarea>'+
- '<label>Mínimo de días si incluye 24/12 o 31/12</label><input id="b6" type="number" value="'+a.minDiasFiestas+'"><label>Hora habitual de devolución</label><input id="b9" type="time" value="'+esc(a.horaDevolucion)+'"><label>Devolución lo más tarde</label><input id="b10" type="time" value="'+esc(a.horaDevolucionMax)+'"><label>Quién aprueba</label><input id="b7" value="'+esc(a.nombreHumano)+'"><label>Teléfono (sale en el calendario del cliente)</label><input id="b11" value="'+esc(a.telefono||'')+'">'+
- '<div class="row"><button class="btn" onclick="guardarSena()">Guardar</button></div></div>'+
- '<div class="card"><h3>Calendario del iPhone</h3><div class="muted">Ajustes → Calendario → Cuentas → Agregar cuenta → Otra → Agregar calendario suscrito, y pegá este link:</div><div class="pre" style="word-break:break-all">'+esc(D.calUrl)+'</div><div class="row"><button class="btn s" onclick="navigator.clipboard.writeText(D.calUrl);alert(\\'Copiado\\')">Copiar link</button></div></div>'+
- '<div class="card"><h3>Precios y reglas</h3><label>Precio por día</label><input id="a1" type="number" value="'+a.precioDia+'"><label>Lavado + entrega + retiro</label><input id="a2" type="number" value="'+a.envio+'">'+
- '<label>Mínimo de días</label><input id="a3" type="number" value="'+a.minDias+'"><label>Envío gratis desde (días)</label><input id="a4" type="number" value="'+a.diasEnvioGratis+'">'+
- '<label>Edad mínima (vacío = sin mínimo)</label><input id="a5" type="number" value="'+(a.edadMinima??'')+'"><label>Antigüedad mínima de libreta en años (vacío = sin mínimo)</label><input id="a6" type="number" value="'+(a.antiguedadMinimaAnios??'')+'">'+
- '<label>Lo que el asistente tiene que saber (seña, combustible, horarios…)</label><textarea id="a7" rows="4">'+esc(a.infoExtra)+'</textarea>'+
- '<label>Texto de la reserva</label><textarea id="a8" rows="10">'+esc(a.plantillaReserva)+'</textarea><div class="muted">Campos: {fechas} {nombre} {modelo} {total} {direccion} {barrio} {documento} {categoria} {vencimiento} {departamento} {libreta} {nacimiento} {desde} {hasta} {dias} {sena} {resto} {horasSena}. Una línea cuyos campos estén vacíos no se manda.</div>'+
- '<div class="row"><button class="btn" onclick="guardarForm()">Guardar</button></div></div>'+
- '<div class="card"><h3>Avanzado</h3><div class="muted">Fechas especiales, barrios con recargo, modelos (JSON)</div><textarea id="aj" rows="12" style="font-family:monospace;font-size:12px">'+esc(JSON.stringify({especiales:a.especiales,recargoLejos:a.recargoLejos,barriosNoLlegamos:a.barriosNoLlegamos,modelos:a.modelos,pausaHorasSiIntervengo:a.pausaHorasSiIntervengo,toleranciaHoras:a.toleranciaHoras},null,1))+'</textarea>'+
- '<div class="row"><button class="btn s" onclick="guardarJson()">Guardar avanzado</button></div></div>'}
+ sec('aj1','Seña, extras y horarios','<div class="card">'+L('Monto de la seña','Lo que se pide para confirmar la reserva, con la solicitud de pago de WhatsApp.')+'<input id="b1" type="number" value="'+a.sena+'">'+L('Horas para pagar la seña','Cuentan desde que enviás la reserva. Si no paga en ese plazo, el auto se libera solo.')+'<input id="b4" type="number" value="'+a.horasParaSena+'">'+
+ L('Extra por día (joven o libreta nueva)','Se suma por cada día cobrado si el conductor es menor de la edad de abajo o tiene menos años de libreta.')+'<input id="b2" type="number" value="'+a.extraJovenPorDia+'">'+L('Edad desde la que no se cobra el extra')+'<input id="b3" type="number" value="'+a.edadSinExtra+'">'+L('Años de libreta desde los que no se cobra el extra')+'<input id="b8" type="number" value="'+a.antiguedadSinExtra+'">'+
+ L('Barrios cerca de Pocitos','Separados por coma. En estos barrios el envío es gratis desde 7 días.')+'<textarea id="b5" rows="4">'+esc(a.barriosCerca.join(', '))+'</textarea>'+
+ L('Mínimo de días si incluye 24/12 o 31/12')+'<input id="b6" type="number" value="'+a.minDiasFiestas+'">'+L('Hora habitual de devolución','La que propone el asistente y la que sale por defecto en Cotizar.')+'<input id="b9" type="time" value="'+esc(a.horaDevolucion)+'">'+L('Devolución lo más tarde','Después de esta hora no se acepta la devolución.')+'<input id="b10" type="time" value="'+esc(a.horaDevolucionMax)+'">'+
+ L('Quién aprueba')+'<input id="b7" value="'+esc(a.nombreHumano)+'">'+L('Teléfono','Sale arriba en el panel y en el calendario del cliente.')+'<input id="b11" value="'+esc(a.telefono||'')+'">'+
+ '<div class="row"><button class="btn" onclick="guardarSena()">Guardar</button></div></div>',false)+
+ sec('aj2','Calendario del iPhone','<div class="card"><div class="muted">Ajustes → Calendario → Cuentas → Agregar cuenta → Otra → Agregar calendario suscrito, y pegá este link:</div><div class="pre" style="word-break:break-all">'+esc(D.calUrl)+'</div><div class="row"><button class="btn s" onclick="copiarCal()">Copiar link</button></div></div>',false)+
+ sec('aj3','Precios y textos','<div class="card">'+L('Precio por día')+'<input id="a1" type="number" value="'+a.precioDia+'">'+L('Lavado + entrega + retiro','Monto fijo que se suma a cada alquiler.')+'<input id="a2" type="number" value="'+a.envio+'">'+
+ L('Mínimo de días')+'<input id="a3" type="number" value="'+a.minDias+'">'+L('Envío gratis desde (días)')+'<input id="a4" type="number" value="'+a.diasEnvioGratis+'">'+
+ L('Edad mínima','Vacío = sin mínimo.')+'<input id="a5" type="number" value="'+(a.edadMinima??'')+'">'+L('Antigüedad mínima de libreta (años)','Vacío = sin mínimo.')+'<input id="a6" type="number" value="'+(a.antiguedadMinimaAnios??'')+'">'+
+ L('Lo que el asistente tiene que saber','Todo lo que querés que el asistente le cuente a los clientes: forma de pago, nafta, peajes, horarios…')+'<textarea id="a7" rows="4">'+esc(a.infoExtra)+'</textarea>'+
+ L('Texto de la reserva','Campos: {fechas} {nombre} {modelo} {total} {direccion} {barrio} {documento} {categoria} {vencimiento} {departamento} {libreta} {nacimiento} {desde} {hasta} {dias} {sena} {resto} {horasSena}. Una línea con todos sus campos vacíos no se manda.')+'<textarea id="a8" rows="10">'+esc(a.plantillaReserva)+'</textarea>'+
+ '<div class="row"><button class="btn" onclick="guardarForm()">Guardar</button></div></div>',false)+
+ sec('aj4','Avanzado','<div class="card"><div class="muted">Fechas especiales, barrios con recargo, modelos (JSON). Tocá solo si sabés lo que hacés.</div><textarea id="aj" rows="12" style="font-family:monospace;font-size:12px">'+esc(JSON.stringify({especiales:a.especiales,recargoLejos:a.recargoLejos,barriosNoLlegamos:a.barriosNoLlegamos,modelos:a.modelos,pausaHorasSiIntervengo:a.pausaHorasSiIntervengo,toleranciaHoras:a.toleranciaHoras},null,1))+'</textarea>'+
+ '<div class="row"><button class="btn s" onclick="guardarJson()">Guardar avanzado</button></div></div>',false)}
+const iso=d=>d.toISOString().slice(0,10);
+function periodo(t){localStorage.setItem('per',t);const h=new Date(D.ahora.slice(0,10)+'T00:00:00Z'),y=h.getUTCFullYear(),m=h.getUTCMonth();let a,b;
+ if(t==='semana'){const dw=(h.getUTCDay()+6)%7;a=new Date(h-dw*864e5);b=new Date(+a+6*864e5)}
+ else if(t==='mes'){a=new Date(Date.UTC(y,m,1));b=new Date(Date.UTC(y,m+1,0))}
+ else if(t==='mesant'){a=new Date(Date.UTC(y,m-1,1));b=new Date(Date.UTC(y,m,0))}
+ else{const ty=m>=6?y:y-1;a=new Date(Date.UTC(ty,11,1));b=new Date(Date.UTC(ty+1,2,31))}
+ $('#cd1').value=iso(a);$('#cd2').value=iso(b);calcCuentas()}
+function cuentas(){const per=localStorage.getItem('per')||'mes';
+ $('#main').innerHTML='<div class="card"><div class="per"><button class="btn s" onclick="periodo(\\'semana\\')">Esta semana</button><button class="btn s" onclick="periodo(\\'mes\\')">Este mes</button><button class="btn s" onclick="periodo(\\'mesant\\')">Mes pasado</button><button class="btn s" onclick="periodo(\\'temp\\')">Temporada</button></div>'+
+ '<div class="row" style="margin:0"><div>'+L('Desde','Se cuentan las reservas cuya entrega cae entre estas dos fechas. Temporada = 1/12 al 31/3.')+'<input id="cd1" type="date" onchange="calcCuentas()"></div><div><label>Hasta</label><input id="cd2" type="date" onchange="calcCuentas()"></div></div></div><div id="cres"></div>';periodo(per)}
+const CONC=[['alquiler','Alquiler (días)','Precio por día × días cobrados, con fechas especiales.'],['envio','Lavado, entrega y retiro','El monto fijo. Es $0 cuando el envío es gratis (7 días o más cerca de Pocitos).'],['lejos','Envío a barrio lejos','Recargo por barrios lejos.'],['extra','Extra joven / libreta nueva','Extra por día a conductores jóvenes o con poca antigüedad de libreta.'],['ajustes','Ajustes de precio','Diferencia cuando pusiste un total a mano (descuento si es negativo).']];
+async function calcCuentas(){const d1=$('#cd1').value,d2=$('#cd2').value;if(!d1||!d2)return;
+ const r=await api('/cuentas?desde='+d1+'&hasta='+d2);const t=r.totales;window._cu=r;
+ const max=Math.max(1,...CONC.map(c=>Math.abs(t[c[0]])));
+ $('#cres').innerHTML='<div class="kpi"><div><small>Facturado</small><b>'+money(t.total)+'</b></div><div><small>Cobrado</small><b style="color:var(--ok)">'+money(t.cobrado)+'</b></div><div><small>Falta cobrar</small><b style="color:'+(t.total-t.cobrado>0?'var(--warn)':'inherit')+'">'+money(t.total-t.cobrado)+'</b></div></div>'+
+ '<div class="card"><h3>Por concepto<span class="i" onclick="this.parentNode.nextElementSibling.classList.toggle(\\'hidden\\')">i</span></h3><div class="hint hidden">Lo facturado, separado por concepto. '+t.reservas+' reservas, '+t.dias+' días alquilados. Cuentan las reservas confirmadas o con algún pago.</div>'+
+ CONC.map(([k,n,h])=>'<div style="display:flex;justify-content:space-between"><span>'+n+'<span class="i" onclick="this.parentNode.parentNode.nextElementSibling.classList.toggle(\\'hidden\\')">i</span></span><b>'+money(t[k])+'</b></div><div class="hint hidden">'+h+'</div><div class="barc"><i style="width:'+(Math.abs(t[k])/max*100).toFixed(1)+'%'+(t[k]<0?';background:var(--bad)':'')+'"></i></div>').join('')+
+ '<div class="row"><button class="btn" onclick="copiarCuentas()">Copiar resumen</button><button class="btn s" onclick="csvCuentas()">Descargar Excel</button></div></div>'+
+ sec('cdet','Reservas del período ('+r.filas.length+')',r.filas.length?'<div class="card" style="padding:4px 14px">'+r.filas.map(x=>'<div class="fila" onclick="verReserva(\\''+x.id+'\\')"><span style="flex:1;min-width:0"><b>'+esc(x.nombre||'')+'</b><br><span class="muted">'+esc(x.auto)+' · '+f(x.inicio)+' · '+x.dias+' días'+(x.pago_nota?' · '+esc(x.pago_nota):'')+'</span></span><span style="text-align:right"><b>'+money(x.total)+'</b><br><span class="muted">'+(x.pagado>=x.total?'pagado':'cobrado '+money(x.pagado))+'</span></span></div>').join('')+'</div>':'<div class="muted">No hay reservas en estas fechas.</div>',false)}
+function copiarCuentas(){const r=window._cu,t=r.totales;const tx='Cuentas '+r.desde+' a '+r.hasta+'\\n'+t.reservas+' reservas · '+t.dias+' días\\nFacturado: '+money(t.total)+'\\nCobrado: '+money(t.cobrado)+'\\nFalta cobrar: '+money(t.total-t.cobrado)+'\\n\\n'+CONC.map(c=>c[1]+': '+money(t[c[0]])).join('\\n');
+ navigator.clipboard.writeText(tx).then(()=>alert('Copiado'),()=>prompt('Resumen:',tx))}
+function csvCuentas(){const r=window._cu;const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+ const filas=[['Cliente','Auto','Entrega','Devolución','Días','Barrio','Alquiler','Envío','Envío lejos','Extra joven/libreta','Ajuste','Total','Cobrado','Pago','Estado']].concat(r.filas.map(x=>[x.nombre,x.auto,x.inicio.replace('T',' '),x.fin.replace('T',' '),x.dias,x.barrio,x.alquiler,x.envio,x.lejos,x.extra,x.ajuste,x.total,x.pagado,x.pago_nota,x.estado]));
+ const csv='\\ufeff'+filas.map(l=>l.map(q).join(';')).join('\\r\\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='cuentas_'+r.desde+'_'+r.hasta+'.csv';a.click()}
+function copiarCal(){navigator.clipboard.writeText(D.calUrl);alert('Copiado')}
 async function guardar(o){await api('/ajustes',{method:'PUT',body:o});await cargar();ver('ajustes')}
 function guardarForm(){const n=i=>{const v=document.getElementById(i).value;return v===''?null:Number(v)};
  guardar({precioDia:n('a1'),envio:n('a2'),minDias:n('a3'),diasEnvioGratis:n('a4'),edadMinima:n('a5'),antiguedadMinimaAnios:n('a6'),infoExtra:$('#a7').value,plantillaReserva:$('#a8').value})}
