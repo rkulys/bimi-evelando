@@ -30,7 +30,7 @@ label{display:block;font-size:13px;color:var(--muted);margin:8px 0 3px}
 .pre{white-space:pre-wrap;background:#f0fdf4;border:1px solid #cdeed8;border-radius:10px;padding:10px;font-size:15px}
 .hidden{display:none}#modal{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9;display:flex;align-items:flex-end;justify-content:center}#modal>.card{width:100%;max-width:680px;max-height:90vh;overflow:auto;margin:0;border-radius:16px 16px 0 0;padding-bottom:calc(14px + env(safe-area-inset-bottom))}a.btn{display:inline-block;text-align:center;text-decoration:none}.alerta{background:var(--badbg);color:var(--bad);border-radius:10px;padding:8px 10px;margin-top:8px;font-size:14px}h2{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:18px 4px 8px}
 </style></head><body>
-<header><b style="display:flex;align-items:center;gap:8px"><img src="logo.png" alt="" width="34" height="34">Don Andrés Rent a Car <span id="tel" style="font-weight:400;color:#666">098 098 098</span></b><span id="estado" class="badge"></span></header>
+<header><b style="display:flex;align-items:center;gap:6px"><img src="logo.png" alt="" width="22" height="22">Don Andrés Rent a Car <span id="tel" style="font-weight:400;color:#666">098 098 098</span></b><span id="estado" class="badge"></span></header>
 <main id="main"><div class="card">Cargando…</div></main>
 <nav>
  <button data-v="atender" class="on"><span class="n">💬</span>Atender</button>
