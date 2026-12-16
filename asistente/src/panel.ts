@@ -118,7 +118,7 @@ function libData(p){const g=i=>document.getElementById(p+i).value.trim();return 
 function libreta(r){const d={};(r.docs||[]).forEach(x=>{if(x.tipo&&x.tipo.startsWith('libreta')&&x.datos)Object.assign(d,JSON.parse(x.datos))});Object.entries(libMan(r)).forEach(([k,v])=>{if(v)d[k]=v});
  const k=Object.keys(CAMPO).filter(c=>d[c]);return k.length?'<div class="muted">🪪 '+k.map(c=>CAMPO[c]+': <b>'+esc(d[c])+'</b>').join(' · ')+'</div>':''}
 function alertas(r){const a=(r.docs||[]).flatMap(d=>d.alertas?JSON.parse(d.alertas):[]);return a.length?'<div class="alerta">⚠️ <b>Revisá los documentos:</b> '+a.map(esc).join(' · ')+'</div>':''}
-function modal(h){cerrar();const m=document.createElement('div');m.id='modal';m.innerHTML='<div class="card">'+h+'<div class="row"><button class="btn s" onclick="cerrar()">Cerrar</button></div></div>';m.onclick=e=>{if(e.target===m)cerrar()};document.body.appendChild(m)}
+function modal(h){cerrar();const m=document.createElement('div');m.id='modal';m.innerHTML='<div class="card">'+h+'<div class="row"><button class="btn s" onclick="cerrar()">Cerrar</button></div></div>';let ab=null,ed=false;m.oninput=()=>{ed=true};m.onmousedown=e=>{ab=e.target};m.onclick=e=>{if(e.target===m&&ab===m&&!ed)cerrar()};document.body.appendChild(m)}
 function cerrar(){document.getElementById('modal')?.remove()}
 function mostrarEnvio(titulo,texto,wa,w){modal('<h3>'+esc(titulo)+'</h3><textarea id="envtx" rows="10">'+esc(texto)+'</textarea><div class="row">'+
  (wa?'<button class="btn" onclick="abrirWa(\\''+(w||'')+'\\')">Enviar por WhatsApp</button>':'')+'<button class="btn s" onclick="copiarEnv(\\''+(w||'')+'\\')">Copiar</button></div>')}
