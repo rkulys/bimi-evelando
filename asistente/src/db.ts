@@ -65,13 +65,32 @@ export async function ocupadas(env: Env, inicio: string, fin: string, excepto = 
   ).bind(inicio, fin, excepto).all<Reserva>()).results;
 }
 
+async function activas(env: Env, excepto = ''): Promise<Reserva[]> {
+  return (await env.DB.prepare(`SELECT * FROM reservas WHERE estado IN ${ACTIVAS} AND id != ?1`).bind(excepto).all<Reserva>()).results;
+}
+
+/** Ordena los autos libres por el hueco que dejan: primero el que encaja más justo entre sus reservas,
+ *  así los autos con más días libres quedan para alquileres largos. */
+export function porHueco<T extends { id: string }>(libres: T[], rs: Pick<Reserva, 'auto_id' | 'inicio' | 'fin'>[], inicio: string, fin: string): T[] {
+  const t = (x: string) => Date.parse(x + 'Z'), LEJOS = 60 * 864e5, i = t(inicio), f = t(fin);
+  const hueco = (id: string) => {
+    let antes = LEJOS, despues = LEJOS;
+    for (const r of rs) if (r.auto_id === id) {
+      if (r.fin <= inicio) antes = Math.min(antes, i - t(r.fin));
+      if (r.inicio >= fin) despues = Math.min(despues, t(r.inicio) - f);
+    }
+    return Math.min(antes, LEJOS) + Math.min(despues, LEJOS);
+  };
+  return libres.map((a, k) => ({ a, k, h: hueco(a.id) })).sort((x, y) => x.h - y.h || x.k - y.k).map((x) => x.a);
+}
+
 export interface Disponibilidad { modelo: string; nombre: string; libres: Auto[]; total: number }
 export async function disponibilidad(env: Env, aj: Ajustes, inicio: string, fin: string, excepto = ''): Promise<Disponibilidad[]> {
-  const [lista, occ] = await Promise.all([autos(env), ocupadas(env, inicio, fin, excepto)]);
+  const [lista, occ, todas] = await Promise.all([autos(env), ocupadas(env, inicio, fin, excepto), activas(env, excepto)]);
   const ocupados = new Set(occ.map((r) => r.auto_id));
   return aj.modelos.map((m) => {
     const delModelo = lista.filter((a) => a.modelo === m.id);
-    return { modelo: m.id, nombre: m.nombre, total: delModelo.length, libres: delModelo.filter((a) => !ocupados.has(a.id)) };
+    return { modelo: m.id, nombre: m.nombre, total: delModelo.length, libres: porHueco(delModelo.filter((a) => !ocupados.has(a.id)), todas, inicio, fin) };
   });
 }
 
