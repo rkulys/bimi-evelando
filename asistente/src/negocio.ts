@@ -140,7 +140,7 @@ export async function icsCliente(env: Env, r: Reserva) {
   return ics([
     { uid: `${r.id}-e`, inicio: i, fin: i + 30 * 60_000, titulo: `Entrega del auto – ${aj.negocio}`, lugar, avisoMin: aj.avisoMin },
     { uid: `${r.id}-d`, inicio: f, fin: f + 30 * 60_000, titulo: `Devolución del auto – ${aj.negocio}`, lugar, avisoMin: aj.avisoMin },
-  ]);
+  ], `${aj.negocio} – Tu alquiler`);
 }
 
 /** Calendario de la dueña (suscripción desde el iPhone). */
