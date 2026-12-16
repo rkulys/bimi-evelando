@@ -63,6 +63,20 @@ export class Chat extends DurableObject<Env> {
     await this.ctx.storage.setAlarm(Date.now() + Number(env.DEBOUNCE_MS || 6000));
   }
 
+  /** Para mudar el chat a otro número: se lleva la memoria del asistente. */
+  async exportar() {
+    return {
+      historial: this.sql.exec(`SELECT msg FROM historial ORDER BY n`).toArray().map((r) => String(r.msg)),
+      notas: this.sql.exec(`SELECT texto FROM notas ORDER BY n`).toArray().map((r) => String(r.texto)),
+      meta: this.sql.exec(`SELECT k, v FROM meta`).toArray().map((r) => [String(r.k), String(r.v)] as [string, string]),
+    };
+  }
+  async importar(d: { historial: string[]; notas: string[]; meta: [string, string][] }) {
+    for (const m of d.historial) this.sql.exec(`INSERT INTO historial (msg) VALUES (?)`, m);
+    for (const t of d.notas) this.sql.exec(`INSERT INTO notas (texto) VALUES (?)`, t);
+    for (const [k, v] of d.meta) this.sql.exec(`INSERT OR REPLACE INTO meta (k, v) VALUES (?, ?)`, k, v);
+  }
+
   async reiniciar() {
     this.sql.exec(`DELETE FROM historial`);
     this.sql.exec(`DELETE FROM notas`);
