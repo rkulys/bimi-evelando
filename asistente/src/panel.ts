@@ -72,13 +72,14 @@ function waLink(w,t){return 'https://wa.me/'+w+'?text='+encodeURIComponent(t)}
 async function anotarEnviado(w,t){if(w)await api('/chats/'+w+'/enviar',{method:'POST',body:{texto:t}}).catch(()=>{})}
 async function abrirWa(w){const t=$('#envtx').value;const num=w||(chatAbierto||'');window.open(waLink(num,t),'_blank');await anotarEnviado(num,t);cerrar();if(V==='atender'&&chatAbierto)abrirChat(chatAbierto)}
 async function copiarEnv(w){const t=$('#envtx').value;await navigator.clipboard.writeText(t).catch(()=>{});await anotarEnviado(w||chatAbierto,t);alert('Copiado. Pegalo en el chat de WhatsApp.')}
+function pago(r){const p=r.pagado||0;if(!p)return '';const n=r.pago_nota?' · '+esc(r.pago_nota):'';return '<div class="muted">💵 '+(p>=r.total?'<b>Pagado todo</b> ('+money(p)+')':'Pagó '+money(p)+' · falta '+money(r.total-p))+n+'</div>'}
 function tarjeta(r,acciones){const [c,t]=EST[r.estado]||['',r.estado];
  return '<div class="card"><div style="display:flex;justify-content:space-between;gap:8px"><h3>'+esc(r.nombre||r.wa_id)+'</h3><b>'+money(r.total)+'</b></div>'+
  '<div class="muted">'+esc(auto(r.auto_id))+' · '+f(r.inicio)+' → '+f(r.fin)+' · '+r.dias+' días</div>'+
  '<div class="muted">'+esc([r.direccion,r.barrio].filter(Boolean).join(', '))+(r.edad?' · '+r.edad+' años':'')+(r.antiguedad!=null?' · libreta '+r.antiguedad+' años':'')+'</div>'+
  ((r.wa_id||r.telefono)?'<div class="muted"><a href="https://wa.me/'+esc(r.wa_id||r.telefono)+'">+'+esc(r.wa_id||r.telefono)+'</a></div>':'')+
  (r.ubicacion?'<div class="muted">📍 '+(/^https?:/.test(r.ubicacion)?'<a target="_blank" href="'+esc(r.ubicacion)+'">ubicación</a>':'<a target="_blank" href="https://maps.google.com/?q='+encodeURIComponent(r.ubicacion)+'">'+esc(r.ubicacion)+'</a>')+'</div>':'')+libreta(r)+
- '<div style="margin-top:6px"><span class="badge '+c+'">'+t+'</span>'+(r.faltan?.length?' <span class="muted">Falta: '+r.faltan.map(esc).join('; ')+'</span>':'')+'</div>'+
+ pago(r)+'<div style="margin-top:6px"><span class="badge '+c+'">'+t+'</span>'+(r.faltan?.length?' <span class="muted">Falta: '+r.faltan.map(esc).join('; ')+'</span>':'')+'</div>'+
  (r.docs?.length?'<div class="docs">'+r.docs.map(d=>{const dt=d.datos?JSON.parse(d.datos):{};return '<a href="'+B+'/api/doc/'+d.id+'?k='+K+'" target="_blank">'+(d.mime.startsWith('image/')?'<img src="'+B+'/api/doc/'+d.id+'?k='+K+'">':'<div class="card">📄 PDF</div>')+'<span>'+(d.alertas?'⚠️ ':'')+(TIPO[d.tipo]||'No válido')+(dt.vencimiento?' · vence '+esc(dt.vencimiento):'')+'</span></a>'}).join('')+'</div>':'')+
  (r.autoOcupado?'<div class="alerta">🚫 El auto de esta reserva ya no está libre en esas fechas (se reservó para otro cliente).</div>':'')+alertas(r)+(r.docs?.some(d=>d.observaciones)?'<div class="muted">⚠️ '+r.docs.filter(d=>d.observaciones).map(d=>esc(d.observaciones)).join(' · ')+'</div>':'')+
  (acciones?'<div class="row">'+acciones+'</div>':'')+'</div>'}
@@ -149,12 +150,15 @@ async function cot(){if(!$('#cd').value||!$('#ch').value)return alert('Elegí la
  r.disponibilidad.map(d=>'<div class="muted">'+esc(d.nombre)+': '+(d.libres.length?'<span class="badge ok">'+d.libres.length+' libre(s)</span>':'<span class="badge bad">ocupado</span>')+'</div>').join('')+'</div>';historial()}
 function verReserva(id){const r=D.reservas.find(x=>x.id===id);if(!r)return alert('No la encuentro; recargá la página.');V='reservas';
  const v=(k)=>esc(r[k]??'');
- $('#main').innerHTML=tarjeta(r,'')+'<div class="card"><h3>Editar</h3><label>Auto</label><select id="ea">'+D.autos.map(a=>'<option value="'+a.id+'"'+(a.id===r.auto_id?' selected':'')+'>'+esc(a.nombre)+'</option>').join('')+'</select>'+
+ $('#main').innerHTML=tarjeta(r,'')+'<div class="card"><h3>Pago</h3><label>Cobrado hasta ahora</label><input id="pm" type="number" value="'+(r.pagado||'')+'" placeholder="0"><label>Cómo y cuándo</label><input id="pn" value="'+v('pago_nota')+'" placeholder="Ej: Stripe 15/12 13:45">'+
+ '<div class="row"><button class="btn" onclick="pagoTodo(window._rid)">Pagó todo</button><button class="btn s" onclick="guardarPago(window._rid)">Guardar pago</button></div></div>'+'<div class="card"><h3>Editar</h3><label>Auto</label><select id="ea">'+D.autos.map(a=>'<option value="'+a.id+'"'+(a.id===r.auto_id?' selected':'')+'>'+esc(a.nombre)+'</option>').join('')+'</select>'+
  '<label>Desde</label><input id="ed" type="datetime-local" value="'+v('inicio')+'"><label>Hasta</label><input id="eh" type="datetime-local" value="'+v('fin')+'">'+
  '<label>Nombre</label><input id="en" value="'+v('nombre')+'"><label>Teléfono</label><input id="et" type="tel" value="'+esc(r.telefono||r.wa_id||'')+'">'+
  '<label>Dirección</label><input id="edir" value="'+v('direccion')+'"><label>Barrio</label><input id="eb" value="'+v('barrio')+'">'+
  '<label>Total (vacío = recalcular)</label><input id="etot" type="number" value="'+v('total')+'"><label>Notas</label><textarea id="eno" rows="3">'+v('notas')+'</textarea>'+
  '<div class="row"><button class="btn" onclick="guardarReserva(window._rid)">Guardar cambios</button><button class="btn s" onclick="copiarTexto(window._rid)">Copiar texto</button><button class="btn s" onclick="ver(V)">Volver</button></div></div>';window._rid=id;scrollTo(0,0)}
+function pagoTodo(id){const r=D.reservas.find(x=>x.id===id);$('#pm').value=r.total;guardarPago(id)}
+async function guardarPago(id){const r=await api('/reservas/'+id+'/pago',{method:'POST',body:{monto:$('#pm').value||0,nota:$('#pn').value}});if(r.ok){await cargar();verReserva(id)}else alert(r.error||'No se pudo guardar')}
 async function guardarReserva(id){const g=i=>$('#'+i).value;const r=await api('/reservas/'+id,{method:'PUT',body:{auto_id:g('ea'),inicio:g('ed'),fin:g('eh'),nombre:g('en'),telefono:g('et'),direccion:g('edir'),barrio:g('eb'),total:g('etot'),notas:g('eno')}});
  if(r.ok){alert('Guardado: '+money(r.reserva.total));await cargar();verReserva(id)}}
 function ajustes(){const a=D.ajustes;$('#main').innerHTML=(D.copiloto?'':'<div class="card"><h3>Asistente</h3><div class="row"><button class="btn '+(a.botActivo?'r':'')+'" onclick="guardar({botActivo:'+(!a.botActivo)+'})">'+(a.botActivo?'Apagar asistente':'Encender asistente')+'</button></div></div>')+

@@ -4,7 +4,7 @@ import {
   type Env, type Reserva,
 } from './db';
 import { ahoraLocal, DAY, diaLocal, fmtLocal, humano, parseLocal } from './fechas';
-import { aprobar, asegurarAuto, avisarDuena, crearReserva, enCopiloto, guardarDocumento, icsCliente, icsDuena, linkWa, senaRecibida, textoReserva, tokenIcs } from './negocio';
+import { registrarPago, aprobar, asegurarAuto, avisarDuena, crearReserva, enCopiloto, guardarDocumento, icsCliente, icsDuena, linkWa, senaRecibida, textoReserva, tokenIcs } from './negocio';
 import { PANEL_HTML } from './panel';
 import { LOGO_PNG } from './logo';
 import { cotizar, problemaDias } from './precio';
@@ -140,6 +140,7 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
   }
   if ((m = /^\/doc\/([\w-]+)$/.exec(p))) return servirDoc(env, m[1]);
 
+  if ((m = /^\/reservas\/([\w-]+)\/pago$/.exec(p)) && req.method === 'POST') return json(await registrarPago(env, m[1], Number(body.monto), String(body.nota ?? '')));
   if ((m = /^\/reservas\/([\w-]+)\/(aprobar|rechazar|cancelar|texto|sena)$/.exec(p)) && req.method === 'POST') {
     const [, id, accion] = m;
     if (accion === 'aprobar') return json(await aprobar(env, id, url.searchParams.get('igual') === '1'));
