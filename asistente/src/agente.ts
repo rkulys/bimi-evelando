@@ -406,12 +406,12 @@ export async function verificarEdad(env: Env, reservaId: string): Promise<string
 // ---------- leer una reserva pegada (formato libre de WhatsApp) ----------
 export interface ReservaLeida {
   desde: string | null; hasta: string | null; auto_id: string | null; modelo: string | null; total: number | null;
-  nombre: string | null; telefonos: string | null; direccion: string | null; barrio: string | null;
+  nombre: string | null; telefonos: string | null; direccion: string | null; barrio: string | null; barrio_deducido?: boolean;
   edad: number | null; antiguedad: number | null; notas: string | null;
 }
 const ESQUEMA_LEIDA = {
   type: 'object', additionalProperties: false,
-  required: ['desde', 'hasta', 'auto_id', 'modelo', 'total', 'nombre', 'telefonos', 'direccion', 'barrio', 'edad', 'antiguedad', 'notas'],
+  required: ['desde', 'hasta', 'auto_id', 'modelo', 'total', 'nombre', 'telefonos', 'direccion', 'barrio', 'barrio_deducido', 'edad', 'antiguedad', 'notas'],
   properties: {
     desde: { type: ['string', 'null'], description: 'Entrega, YYYY-MM-DDTHH:MM' },
     hasta: { type: ['string', 'null'], description: 'Devolución, YYYY-MM-DDTHH:MM' },
@@ -421,7 +421,8 @@ const ESQUEMA_LEIDA = {
     nombre: { type: ['string', 'null'] },
     telefonos: { type: ['string', 'null'], description: 'Uno por renglón: número y, si se sabe, de quién es' },
     direccion: { type: ['string', 'null'] },
-    barrio: { type: ['string', 'null'], description: 'Solo si está escrito; no lo inventes' },
+    barrio: { type: ['string', 'null'], description: 'Barrio de Montevideo: el escrito o, si no está, el que corresponde a la dirección (calle y número)' },
+    barrio_deducido: { type: 'boolean', description: 'true si el barrio no estaba escrito y lo sacaste de la dirección' },
     edad: { type: ['integer', 'null'], description: 'Edad a la fecha de entrega, calculada de la fecha de nacimiento' },
     antiguedad: { type: ['integer', 'null'], description: 'Años de libreta, solo si se puede saber' },
     notas: { type: ['string', 'null'], description: 'Datos que no tienen campo: cédula, libreta (departamento, categoría, vencimiento), fecha de nacimiento, seña, otros' },
@@ -435,9 +436,9 @@ export async function leerReservaPegada(env: Env, texto: string, autos: { id: st
     max_tokens: 4000,
     betas: ['server-side-fallback-2026-07-01'],
     fallbacks: 'default',
-    output_config: { effort: 'low', format: { type: 'json_schema', schema: ESQUEMA_LEIDA as unknown as Record<string, unknown> } },
+    output_config: { effort: 'medium', format: { type: 'json_schema', schema: ESQUEMA_LEIDA as unknown as Record<string, unknown> } },
     system: `Extraés los datos de una reserva de alquiler de autos de Montevideo, escrita a mano en WhatsApp. Hoy es ${hoy}. ` +
-      `Las fechas vienen como día/mes/año (ej. "Vie.8/1/27 12h" = 2027-01-08T12:00). Si falta un dato, null; no inventes nada. ` +
+      `Las fechas vienen como día/mes/año (ej. "Vie.8/1/27 12h" = 2027-01-08T12:00). Si falta un dato, null; no inventes nada, salvo el barrio: si no está escrito, deducilo de la dirección (las direcciones son de Montevideo salvo que diga otra cosa). ` +
       `No pongas en ningún campo los textos fijos del negocio (peajes, depósito, estafas, números del negocio, firma). ` +
       `Autos disponibles (id: nombre): ${autos.map((a) => `${a.id}: ${a.nombre}`).join('; ')}.`,
     messages: [{ role: 'user', content: texto.slice(0, 6000) }],
