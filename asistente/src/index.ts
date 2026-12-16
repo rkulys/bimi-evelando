@@ -6,6 +6,7 @@ import {
 import { ahoraLocal, DAY, diaLocal, fmtLocal, humano, parseLocal } from './fechas';
 import { aprobar, asegurarAuto, avisarDuena, crearReserva, enCopiloto, guardarDocumento, icsCliente, icsDuena, linkWa, senaRecibida, textoReserva, tokenIcs } from './negocio';
 import { PANEL_HTML } from './panel';
+import { LOGO_PNG } from './logo';
 import { cotizar, problemaDias } from './precio';
 import { enviarTexto, firmaValida, leerWebhook } from './whatsapp';
 import { revisarCompleta } from './agente';
@@ -67,6 +68,7 @@ export default {
     }
 
     // ---------- panel ----------
+    if (p === '/logo.png') return new Response(Uint8Array.from(atob(LOGO_PNG), c => c.charCodeAt(0)), { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } });
     if (p === '/' || p === '/panel') return new Response(PANEL_HTML.replace('const B=""', `const B=${JSON.stringify(base)}`), { headers: { 'content-type': 'text/html; charset=utf-8' } });
     if (p.startsWith('/api/')) {
       const k = req.headers.get('authorization')?.replace(/^Bearer /, '') ?? url.searchParams.get('k') ?? '';

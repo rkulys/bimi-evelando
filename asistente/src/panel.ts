@@ -3,7 +3,7 @@ export const PANEL_HTML = /* html */ `<!DOCTYPE html>
 <html lang="es"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Don Andrés">
-<title>Don Andrés Rent a Car</title>
+<title>Don Andrés Rent a Car</title><link rel="icon" href="logo.png"><link rel="apple-touch-icon" href="logo.png">
 <style>
 :root{--bg:#f4f4f2;--line:#e2e2de;--muted:#6b6b6b;--ok:#1f8a4c;--okbg:#e6f4ec;--warn:#b26a00;--warnbg:#fff3df;--bad:#c0392b;--badbg:#fdecea}
 *{box-sizing:border-box}html,body{overflow-x:hidden}body{margin:0;background:var(--bg);font:16px/1.4 -apple-system,system-ui,sans-serif;color:#111;padding-bottom:calc(70px + env(safe-area-inset-bottom))}
@@ -30,7 +30,7 @@ label{display:block;font-size:13px;color:var(--muted);margin:8px 0 3px}
 .pre{white-space:pre-wrap;background:#f0fdf4;border:1px solid #cdeed8;border-radius:10px;padding:10px;font-size:15px}
 .hidden{display:none}#modal{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9;display:flex;align-items:flex-end;justify-content:center}#modal>.card{width:100%;max-width:680px;max-height:90vh;overflow:auto;margin:0;border-radius:16px 16px 0 0;padding-bottom:calc(14px + env(safe-area-inset-bottom))}a.btn{display:inline-block;text-align:center;text-decoration:none}.alerta{background:var(--badbg);color:var(--bad);border-radius:10px;padding:8px 10px;margin-top:8px;font-size:14px}h2{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:18px 4px 8px}
 </style></head><body>
-<header><b>Don Andrés Rent a Car <span id="tel" style="font-weight:400;color:#666">098 098 098</span></b><span id="estado" class="badge"></span></header>
+<header><b style="display:flex;align-items:center;gap:8px"><img src="logo.png" alt="" width="34" height="34">Don Andrés Rent a Car <span id="tel" style="font-weight:400;color:#666">098 098 098</span></b><span id="estado" class="badge"></span></header>
 <main id="main"><div class="card">Cargando…</div></main>
 <nav>
  <button data-v="atender" class="on"><span class="n">💬</span>Atender</button>
