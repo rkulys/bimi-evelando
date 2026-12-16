@@ -19,6 +19,13 @@ export interface NuevaReserva {
   waId: string | null; desde: string; hasta: string; modelo: string; barrio: string; direccion: string;
   nombre: string; telefono?: string | null; edad?: number | null; antiguedad?: number | null; notas?: string;
   estado?: Reserva['estado']; origen?: string; autoId?: string | null; total?: number | null;
+  libreta?: Record<string, string>; sena?: number | null;
+}
+/** Edad cumplida en la fecha dada (ambas YYYY-MM-DD…). */
+export function edadEn(nac: string, fecha: string): number | null {
+  const a = /^(\d{4})-(\d{2})-(\d{2})/.exec(nac), b = /^(\d{4})-(\d{2})-(\d{2})/.exec(fecha);
+  if (!a || !b) return null;
+  return +b[1] - +a[1] - (b[2] + b[3] < a[2] + a[3] ? 1 : 0);
 }
 
 /** Crea una reserva eligiendo una unidad libre del modelo. El precio lo calcula el servidor, nunca el modelo de IA. */
@@ -46,7 +53,8 @@ export async function crearReserva(env: Env, n: NuevaReserva): Promise<{ ok: tru
   const ahora = ahoraTxt();
   const r: Reserva = {
     id: uid('r'), auto_id: autoId, wa_id: n.waId, nombre: n.nombre, telefono: n.telefono ?? n.waId,
-    edad: n.edad ?? null, antiguedad: n.antiguedad ?? null, direccion: n.direccion, barrio: n.barrio,
+    edad: n.edad ?? (n.libreta?.fecha_nacimiento ? edadEn(n.libreta.fecha_nacimiento, ini) : null), antiguedad: n.antiguedad ?? null, direccion: n.direccion, barrio: n.barrio,
+    libreta: JSON.stringify(n.libreta ?? {}), sena: n.sena ?? null,
     inicio: ini, fin, dias: c.dias, total: n.total ?? c.total, recargo: c.recargo, ubicacion: null,
     estado: n.estado ?? 'pendiente_docs', notas: n.notas ?? '',
     vence: null, pagado: 0, pago_nota: '', // sin plazo hasta que Andrés envía la reserva
@@ -86,7 +94,7 @@ export function datosPlantilla(aj: Ajustes, r: Reserva, modeloId: string, lib: R
     nombre: r.nombre ?? '', telefono: (r.telefono ?? '').split('\n').map((x) => telLindo(x.trim())).filter(Boolean).join(' / '), modelo: nombreModelo(aj, modeloId),
     desde: humano(ini), hasta: humano(fin), fechas: `${fechaCorta(ini)} a ${fechaCorta(fin)}`,
     direccion: r.direccion ?? '', barrio: r.barrio ?? '', dias: String(r.dias), total: money(r.total), notas: r.notas ?? '',
-    sena: money(aj.sena), resto: money(r.total - aj.sena), horasSena: String(aj.horasParaSena),
+    sena: money(r.sena ?? aj.sena), resto: money(r.total - (r.sena ?? aj.sena)), horasSena: String(aj.horasParaSena),
     cedula: cedulaLinda(lib.cedula), documento: cedulaLinda(lib.cedula), libreta, nacimiento: fechaDoc(lib.fecha_nacimiento),
     categoria: lib.categoria ?? '', vencimiento: fechaDoc(lib.vencimiento),
     departamento: (extranjera ? lib.pais : lib.departamento) ?? '',
@@ -105,6 +113,8 @@ export async function textoReserva(env: Env, r: Reserva) {
   const a = (await autos(env)).find((x) => x.id === r.auto_id);
   const lib: Record<string, string> = {};
   for (const d of await documentosDe(env, '', r.id)) if (d.tipo?.startsWith('libreta') && d.datos) Object.assign(lib, JSON.parse(d.datos));
+  // Lo cargado a mano en la reserva manda sobre lo leído de las fotos.
+  for (const [k, v] of Object.entries(JSON.parse(r.libreta || '{}') as Record<string, string>)) if (v) lib[k] = v;
   return render(aj.plantillaReserva, datosPlantilla(aj, r, a?.modelo ?? '', lib));
 }
 
@@ -261,7 +271,7 @@ export async function senaRecibida(env: Env, id: string): Promise<{ ok: boolean;
     r.auto_id = a.autoId;
   }
   const aj = await leerAjustes(env);
-  await actualizarReserva(env, id, { auto_id: r.auto_id, estado: 'confirmada', vence: null, pagado: Math.max(r.pagado ?? 0, aj.sena), pago_nota: r.pago_nota || 'Seña' });
+  await actualizarReserva(env, id, { auto_id: r.auto_id, estado: 'confirmada', vence: null, pagado: Math.max(r.pagado ?? 0, r.sena ?? aj.sena), pago_nota: r.pago_nota || 'Seña' });
   const texto = `¡Recibimos la seña! 🙌 Tu reserva quedó *confirmada*: ${humano(parseLocal(r.inicio)!)} en ${[r.direccion, r.barrio].filter(Boolean).join(', ')}. Te avisamos 15 minutos antes de llegar.`;
   if (enCopiloto(env) || !r.wa_id) return { ok: true, texto, wa: linkWa(r.wa_id, texto) };
   try { await enviarTexto(env, r.wa_id, texto); await log(env, r.wa_id, 'bot', texto); return { ok: true }; }

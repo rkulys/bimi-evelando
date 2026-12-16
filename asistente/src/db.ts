@@ -32,6 +32,7 @@ export interface Reserva {
   estado: 'pendiente_docs' | 'pendiente_aprobacion' | 'pendiente_sena' | 'confirmada' | 'vencida' | 'cancelada' | 'rechazada';
   notas: string; vence: string | null; origen: string; creado: string; actualizado: string;
   pagado: number | null; pago_nota: string | null;
+  libreta?: string | null; sena?: number | null;   // datos de libreta cargados a mano (JSON) y seña propia de la reserva
 }
 export interface Documento {
   id: string; wa_id: string; reserva_id: string | null; r2_key: string; mime: string;
@@ -87,14 +88,14 @@ export async function reservaAbierta(env: Env, waId: string) {
 
 export async function insertarReserva(env: Env, r: Reserva) {
   await env.DB.prepare(`INSERT INTO reservas (id, auto_id, wa_id, nombre, telefono, edad, antiguedad, direccion, barrio,
-    inicio, fin, dias, total, recargo, estado, notas, vence, origen, creado, actualizado, ubicacion)
-    VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21)`).bind(
+    inicio, fin, dias, total, recargo, estado, notas, vence, origen, creado, actualizado, ubicacion, libreta, sena)
+    VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23)`).bind(
     r.id, r.auto_id, r.wa_id, r.nombre, r.telefono, r.edad, r.antiguedad, r.direccion, r.barrio,
-    r.inicio, r.fin, r.dias, r.total, r.recargo, r.estado, r.notas, r.vence, r.origen, r.creado, r.actualizado, r.ubicacion,
+    r.inicio, r.fin, r.dias, r.total, r.recargo, r.estado, r.notas, r.vence, r.origen, r.creado, r.actualizado, r.ubicacion, r.libreta ?? '{}', r.sena ?? null,
   ).run();
 }
 const CAMPOS = ['auto_id', 'nombre', 'telefono', 'edad', 'antiguedad', 'direccion', 'barrio', 'inicio', 'fin', 'dias',
-  'total', 'recargo', 'estado', 'notas', 'vence', 'ubicacion', 'pagado', 'pago_nota'] as const;
+  'total', 'recargo', 'estado', 'notas', 'vence', 'ubicacion', 'pagado', 'pago_nota', 'libreta', 'sena'] as const;
 export async function actualizarReserva(env: Env, id: string, cambios: Partial<Reserva>) {
   const keys = CAMPOS.filter((k) => k in cambios);
   if (!keys.length) return;

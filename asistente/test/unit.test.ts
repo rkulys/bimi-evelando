@@ -61,8 +61,8 @@ describe('documentos', () => {
     expect(problemasLibreta({ cedula: '12345672', vencimiento: '2026-01-10' }, '2026-12-15')[0]).toContain('venció');
     expect(problemasLibreta({ cedula: '12345672', vencimiento: '2030-01-10' }, '2026-12-15')).toEqual([]);
     // Libreta española: el DNI no es una cédula uruguaya y no se rechaza.
-    expect(problemasLibreta({ pais: 'España', cedula: '12718170-K', vencimiento: '2028-10-21' }, '2026-12-15')).toEqual([]);
-    expect(problemasLibreta({ pais: 'Uruguay', cedula: '12718170-K', vencimiento: '2028-10-21' }, '2026-12-15')[0]).toContain('cédula');
+    expect(problemasLibreta({ pais: 'España', cedula: '12345678-Z', vencimiento: '2028-10-21' }, '2026-12-15')).toEqual([]);
+    expect(problemasLibreta({ pais: 'Uruguay', cedula: '12345678-Z', vencimiento: '2028-10-21' }, '2026-12-15')[0]).toContain('cédula');
     expect(problemasLibreta({ pais: 'España', cedula: 'X1', vencimiento: '2020-01-01' }, '2026-12-15')[0]).toContain('venció');
   });
   it('detecta marcas de IA en los metadatos', () => {
@@ -111,7 +111,7 @@ describe('texto de la reserva', () => {
     expect(fechaCorta(Date.UTC(2026, 11, 18, 12, 30))).toBe('Vie.18/12/26 12:30');
   });
   it('libreta extranjera y datos que faltan', () => {
-    expect(cedulaLinda('12718170-K')).toBe('12718170-K');
+    expect(cedulaLinda('12345678-Z')).toBe('12345678-Z');
     const r = { nombre: 'X', direccion: 'Y', barrio: 'Z', inicio: '2026-12-15T21:00', fin: '2026-12-18T09:00', dias: 3, total: 9500 } as any;
     const t = render(DEFAULTS.plantillaReserva, datosPlantilla(DEFAULTS, r, 'alto', { pais: 'España', categoria: 'B', vencimiento: '2028-10-21' }));
     expect(t).toContain('Categoría y Vto.: B 21/10/28');
