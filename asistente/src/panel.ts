@@ -13,7 +13,7 @@ nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid 
 nav button{flex:1;border:0;background:none;padding:10px 0;font:inherit;font-size:12px;color:var(--muted)}nav button.on{color:#111;font-weight:700}
 nav .n{display:block;font-size:20px}
 .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
-.card h3{margin:0 0 6px;font-size:16px}.muted{color:var(--muted);font-size:14px}
+.card h3{margin:0 0 6px;font-size:16px}.dsgw{margin:8px 0 4px;border-top:1px solid var(--line);padding-top:6px}.dsg{display:flex;justify-content:space-between;gap:10px;font-size:14px;padding:2px 0}.dsg span{color:var(--muted)}.muted{color:var(--muted);font-size:14px}
 .badge{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;background:#eee}
 .ok{background:var(--okbg);color:var(--ok)}.warn{background:var(--warnbg);color:var(--warn)}.bad{background:var(--badbg);color:var(--bad)}
 .btn{border:1px solid #111;background:#111;color:#fff;font:inherit;font-weight:600;padding:10px 14px;border-radius:11px}
@@ -215,12 +215,17 @@ function cotizar(){$('#main').innerHTML='<div class="card">'+L('Edad','Edad del 
  L('Hasta','Día y hora de devolución. Por defecto '+esc(D.ajustes.horaDevolucion||'08:00')+'.')+'<div class="row" style="margin:0"><input id="ch" type="date" style="flex:2"><input id="chh" type="time" value="'+esc(D.ajustes.horaDevolucion||'08:00')+'" style="flex:1"></div>'+
  '<div class="row"><button class="btn" onclick="cot()">Cotizar</button></div></div><div id="cr"></div>'+sec('hist','Últimas cotizaciones','<div id="hist" class="muted">Cargando…</div>');
  const t0=ms(D.ahora.slice(0,10)+'T00:00');$('#cd').value=iso(new Date(t0+864e5));$('#ch').value=iso(new Date(t0+4*864e5));historial()}
+function desglose(c){if(!c)return '';const esp=c.diasEspeciales||0,norm=c.dias-esp;const fila=(a,b)=>'<div class="dsg"><span>'+a+'</span><b>'+b+'</b></div>';
+ return '<div class="dsgw">'+fila('Alquiler: '+(norm?norm+' día'+(norm>1?'s':'')+' × '+money(c.precioDia):'')+(esp?(norm?' + ':'')+esp+' día'+(esp>1?'s':'')+' de fiesta × '+money((c.alquiler-norm*c.precioDia)/esp):''),money(c.alquiler))+
+ fila('Envío'+(c.envio?'':' (gratis)'),money(c.envio))+(c.recargo?fila('Barrio lejos',money(c.recargo)):'')+
+ (c.extraJoven?fila('Extra edad / libreta nueva: '+c.dias+' × '+money(c.extraJoven/c.dias),money(c.extraJoven)):'')+
+ (c.diasReales<c.dias?'<div class="muted" style="font-size:13px">Usa '+c.diasReales+' día'+(c.diasReales>1?'s':'')+'; se cobra el mínimo de '+c.dias+'.</div>':'')+'</div>'}
 async function historial(){const r=await api('/cotizaciones');const l=r.cotizaciones||[];
- $('#hist').innerHTML=l.length?l.map((c,i)=>'<div class="card" style="cursor:pointer" onclick="repetir('+i+')"><div style="display:flex;justify-content:space-between"><b>'+f(c.desde)+' → '+f(c.hasta)+'</b><b>'+money(c.total)+'</b></div><div class="muted">'+c.dias+' días · '+esc(c.barrio||'sin barrio')+' · '+(c.edad??'?')+' años · libreta '+(c.antiguedad??'?')+' · '+esc(c.quien)+' · '+f(c.ts)+'</div></div>').join(''):'Todavía no hay.';window._hist=l}
+ $('#hist').innerHTML=l.length?l.map((c,i)=>'<div class="card" style="cursor:pointer" onclick="repetir('+i+')"><div style="display:flex;justify-content:space-between"><b>'+f(c.desde)+' → '+f(c.hasta)+'</b><b>'+money(c.total)+'</b></div><div class="muted">'+c.dias+' días · '+esc(c.barrio||'sin barrio')+' · '+(c.edad??'?')+' años · libreta '+(c.antiguedad??'?')+' · '+esc(c.quien)+' · '+f(c.ts)+'</div>'+desglose(c.desglose)+'</div>').join(''):'Todavía no hay.';window._hist=l}
 function repetir(i){const c=window._hist[i];$('#ce').value=c.edad??'';$('#ca').value=c.antiguedad??'';$('#cb').value=c.barrio||'';$('#cd').value=c.desde.slice(0,10);$('#cdh').value=c.desde.slice(11,16);$('#ch').value=c.hasta.slice(0,10);$('#chh').value=c.hasta.slice(11,16);scrollTo(0,0)}
 async function cot(){if(!$('#cd').value||!$('#ch').value)return alert('Elegí las dos fechas');
  const r=await api('/cotizar',{method:'POST',body:{edad:$('#ce').value,antiguedad:$('#ca').value,barrio:$('#cb').value,desde:$('#cd').value+'T'+($('#cdh').value||'11:30'),hasta:$('#ch').value+'T'+($('#chh').value||'08:00')}});if(r.error)return;
- $('#cr').innerHTML='<div class="card"><h3>'+money(r.total)+' · '+r.dias+' días</h3>'+(r.aviso?'<div class="alerta">'+esc(r.aviso)+'</div>':'')+(r.diasReales<r.dias?'<div class="muted">Se cobra el mínimo de '+r.minimo+' días.</div>':'')+'<div class="pre">'+esc(r.texto)+'</div><div class="row"><button class="btn s" onclick="navigator.clipboard.writeText('+esc(JSON.stringify(r.texto))+')">Copiar</button></div>'+
+ $('#cr').innerHTML='<div class="card"><h3>'+money(r.total)+' · '+r.dias+' días</h3>'+(r.aviso?'<div class="alerta">'+esc(r.aviso)+'</div>':'')+desglose(r)+'<div class="pre">'+esc(r.texto)+'</div><div class="row"><button class="btn s" onclick="navigator.clipboard.writeText('+esc(JSON.stringify(r.texto))+')">Copiar</button></div>'+
  r.disponibilidad.map(d=>'<div class="muted">'+esc(d.nombre)+': '+(d.libres.length?'<span class="badge ok">'+d.libres.length+' libre(s)</span>':'<span class="badge bad">ocupado</span>')+'</div>').join('')+'</div>';historial()}
 function verReserva(id){const r=D.reservas.find(x=>x.id===id);if(!r)return alert('No la encuentro; recargá la página.');V='reservas';
  const v=(k)=>esc(r[k]??'');

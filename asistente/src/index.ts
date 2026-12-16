@@ -207,7 +207,14 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
       desde: fmtLocal(i), hasta: fmtLocal(f), dias: c.dias, total: c.total });
     return json({ ...c, aviso, texto: `Del ${humano(i)} al ${humano(f)} son *${money(c.total)}*.`, disponibilidad: disp });
   }
-  if (p === '/cotizaciones') return json({ cotizaciones: await cotizaciones(env) });
+  if (p === '/cotizaciones') {
+    // Se recalcula el desglose de cada una para mostrar de qué se compone el total.
+    const l = (await cotizaciones(env)).map((c) => {
+      const i = parseLocal(c.desde), f = parseLocal(c.hasta);
+      return { ...c, desglose: i == null || f == null ? null : cotizar(aj, i, f, c.barrio, undefined, { edad: c.edad, antiguedad: c.antiguedad }) };
+    });
+    return json({ cotizaciones: l });
+  }
   if (p === '/cuentas') {
     // Resumen de lo facturado y cobrado, por fecha de entrega. Envío y extras se recalculan con los
     // precios actuales; el alquiler es el resto del total guardado.
