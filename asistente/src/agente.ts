@@ -402,3 +402,47 @@ export async function verificarEdad(env: Env, reservaId: string): Promise<string
   await avisarDuena(env, `⚠️ ${r.nombre} (+${r.wa_id}): ${nota} El total cambia de ${money(r.total)} a ${money(c.total)}.`);
   return `OJO: según la libreta la edad o la antigüedad no coincide con lo que dijo, y el total pasa de ${money(r.total)} a ${money(c.total)}. Explicale con amabilidad el nuevo total (sin desglose) y preguntale si sigue.`;
 }
+
+// ---------- leer una reserva pegada (formato libre de WhatsApp) ----------
+export interface ReservaLeida {
+  desde: string | null; hasta: string | null; auto_id: string | null; modelo: string | null; total: number | null;
+  nombre: string | null; telefonos: string | null; direccion: string | null; barrio: string | null;
+  edad: number | null; antiguedad: number | null; notas: string | null;
+}
+const ESQUEMA_LEIDA = {
+  type: 'object', additionalProperties: false,
+  required: ['desde', 'hasta', 'auto_id', 'modelo', 'total', 'nombre', 'telefonos', 'direccion', 'barrio', 'edad', 'antiguedad', 'notas'],
+  properties: {
+    desde: { type: ['string', 'null'], description: 'Entrega, YYYY-MM-DDTHH:MM' },
+    hasta: { type: ['string', 'null'], description: 'Devolución, YYYY-MM-DDTHH:MM' },
+    auto_id: { type: ['string', 'null'], description: 'id de la lista de autos si se puede saber cuál es exactamente; si no, null' },
+    modelo: { type: ['string', 'null'], description: 'Modelo tal como aparece (ej. Joy, Alto)' },
+    total: { type: ['number', 'null'], description: 'Precio total en pesos, sin la seña aparte' },
+    nombre: { type: ['string', 'null'] },
+    telefonos: { type: ['string', 'null'], description: 'Uno por renglón: número y, si se sabe, de quién es' },
+    direccion: { type: ['string', 'null'] },
+    barrio: { type: ['string', 'null'], description: 'Solo si está escrito; no lo inventes' },
+    edad: { type: ['integer', 'null'], description: 'Edad a la fecha de entrega, calculada de la fecha de nacimiento' },
+    antiguedad: { type: ['integer', 'null'], description: 'Años de libreta, solo si se puede saber' },
+    notas: { type: ['string', 'null'], description: 'Datos que no tienen campo: cédula, libreta (departamento, categoría, vencimiento), fecha de nacimiento, seña, otros' },
+  },
+} as const;
+
+export async function leerReservaPegada(env: Env, texto: string, autos: { id: string; nombre: string }[], hoy: string): Promise<ReservaLeida | null> {
+  const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, baseURL: env.ANTHROPIC_BASE_URL || undefined });
+  const resp = await client.beta.messages.create({
+    model: env.MODEL || 'claude-opus-5-5',
+    max_tokens: 4000,
+    betas: ['server-side-fallback-2026-07-01'],
+    fallbacks: 'default',
+    output_config: { effort: 'low', format: { type: 'json_schema', schema: ESQUEMA_LEIDA as unknown as Record<string, unknown> } },
+    system: `Extraés los datos de una reserva de alquiler de autos de Montevideo, escrita a mano en WhatsApp. Hoy es ${hoy}. ` +
+      `Las fechas vienen como día/mes/año (ej. "Vie.8/1/27 12h" = 2027-01-08T12:00). Si falta un dato, null; no inventes nada. ` +
+      `No pongas en ningún campo los textos fijos del negocio (peajes, depósito, estafas, números del negocio, firma). ` +
+      `Autos disponibles (id: nombre): ${autos.map((a) => `${a.id}: ${a.nombre}`).join('; ')}.`,
+    messages: [{ role: 'user', content: texto.slice(0, 6000) }],
+  } as never) as Anthropic.Beta.BetaMessage;
+  if (resp.stop_reason === 'refusal') return null;
+  const t = resp.content.filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === 'text').map((b) => b.text).join('');
+  try { return JSON.parse(t) as ReservaLeida; } catch { return null; }
+}
