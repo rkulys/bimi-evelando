@@ -205,6 +205,11 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
       notas: body.notas ?? '', estado: 'confirmada', origen: 'manual', total: body.total ? Number(body.total) : null,
       libreta: libretaDe(body.libreta), sena: body.sena === '' || body.sena == null ? null : Number(body.sena),
     });
+    // Una reserva cargada a mano con seña es porque ya la pagó.
+    if (res.ok && res.reserva && Number(body.sena) > 0) {
+      await actualizarReserva(env, res.reserva.id, { pagado: Number(body.sena), pago_nota: 'Seña' });
+      res.reserva.pagado = Number(body.sena); res.reserva.pago_nota = 'Seña';
+    }
     return json(res, res.ok ? 200 : 400);
   }
   if ((m = /^\/reservas\/([\w-]+)$/.exec(p)) && req.method === 'PUT') {
@@ -227,6 +232,7 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
       direccion: String(body.direccion ?? r.direccion ?? ''), notas: String(body.notas ?? r.notas ?? ''), edad,
       ...(body.libreta ? { libreta: JSON.stringify(libretaDe(body.libreta)) } : {}),
       ...(body.sena !== undefined ? { sena: body.sena === '' || body.sena == null ? null : Number(body.sena) } : {}),
+      ...(Number(body.sena) > 0 && !r.pagado ? { pagado: Number(body.sena), pago_nota: 'Seña' } : {}),
     });
     return json({ ok: true, reserva: await reserva(env, r.id) });
   }
