@@ -129,7 +129,7 @@ async function servirDoc(env: Env, id: string) {
 async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Promise<Response> {
   const p = url.pathname.slice(4); // sin "/api"
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const body: Record<string, any> = (req.method === 'POST' || req.method === 'PUT') && !/\/(subir|captura)$/.test(p) ? await req.json<Record<string, any>>().catch(() => ({})) : {};
+  const body: Record<string, any> = (req.method === 'POST' || req.method === 'PUT') && !/\/(subir|captura|pago\/qr)$/.test(p) ? await req.json<Record<string, any>>().catch(() => ({})) : {};
   const aj = await leerAjustes(env);
   let m: RegExpExecArray | null;
 
@@ -165,6 +165,21 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
     }
     if (r.wa_id) await pausar(env, r.wa_id, aj.pausaHorasSiIntervengo);
     return json({ ok: true });
+  }
+  if (p === '/pago/qr') {
+    // Imagen del QR de cobro (Mercado Pago u otro). Solo desde el panel.
+    if (req.method === 'POST') {
+      const mime = (req.headers.get('x-mime') || 'image/jpeg').split(';')[0];
+      if (!/^image\/(jpeg|png|webp)$/.test(mime)) return json({ error: 'Tiene que ser una imagen (JPG o PNG).' }, 400);
+      const bytes = await req.arrayBuffer();
+      if (bytes.byteLength > 5_000_000) return json({ error: 'La imagen es muy grande' }, 400);
+      await env.DOCS.put('pago/qr', bytes, { metadata: { mime } });
+      return json({ ok: true });
+    }
+    if (req.method === 'DELETE') { await env.DOCS.delete('pago/qr'); return json({ ok: true }); }
+    const o = await env.DOCS.getWithMetadata<{ mime: string }>('pago/qr', 'arrayBuffer');
+    if (!o.value) return new Response('', { status: 404 });
+    return new Response(o.value, { headers: { 'content-type': o.metadata?.mime || 'image/jpeg', 'cache-control': 'private, max-age=300' } });
   }
   if (p === '/reservas/leer' && req.method === 'POST') {
     const texto = String(body.texto ?? '').trim();

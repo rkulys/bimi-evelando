@@ -31,6 +31,7 @@ export interface Ajustes {
   avisoMin: number;
   infoExtra: string;
   plantillaReserva: string;
+  formasPago: string;                   // cuentas para transferir, una por renglón (se muestran al cobrar)
 }
 
 export const AJUSTES_DEFAULT: Ajustes = {
@@ -71,6 +72,7 @@ export const AJUSTES_DEFAULT: Ajustes = {
   antiguedadMinimaAnios: null,
   pausaHorasSiIntervengo: 12,
   avisoMin: 15,
+  formasPago: '',
   infoExtra: 'Entregamos y retiramos el auto en el domicilio del cliente en Montevideo. El precio incluye lavado, entrega y retiro. Se reserva con una seña que se paga con la solicitud de pago de WhatsApp; el resto se paga en efectivo o transferencia cuando llevamos el auto. Alquilamos sin depósito: se firma un contrato y un vale al entregar el auto; sin eso el alquiler no se concreta. Los peajes ($232 cada pasada) se pagan el día de la devolución, en efectivo o por transferencia. La nafta se devuelve en la misma medida aproximada en que se entregó.',
   plantillaReserva: `✅ *RESERVA APROBADA*
 
