@@ -20,7 +20,7 @@ const igual = (a: string, b: string) => a.length === b.length && crypto.subtle.t
 function chatStub(env: Env, waId: string) {
   return env.CHAT.get(env.CHAT.idFromName(waId)) as unknown as {
     recibir(ev: unknown): Promise<void>; reiniciar(): Promise<void>; enviado(waId: string, texto: string): Promise<void>;
-    borrador(waId: string, texto: string, docs: { id: string; url: string; mime: string }[]): Promise<{ texto?: string; derivado?: boolean; error?: string }>;
+    borrador(waId: string, texto: string, docs: { id: string; url: string; mime: string }[], capturas?: string[]): Promise<{ texto?: string; derivado?: boolean; error?: string }>;
   };
 }
 
@@ -53,6 +53,14 @@ export default {
     if (m) {
       if (!igual(m[2], await tokenIcs(env, m[1]))) return new Response('no', { status: 403 });
       return servirDoc(env, m[1]);
+    }
+    // Capturas de la conversación (copiloto): viven 4 días en el KV y se borran solas.
+    m = /^\/cap\/(c[\w]+)\/([0-9a-f]+)$/.exec(p);
+    if (m) {
+      if (!igual(m[2], await tokenIcs(env, m[1]))) return new Response('no', { status: 403 });
+      const o = await env.DOCS.getWithMetadata<{ mime: string }>(`cap/${m[1]}`, 'arrayBuffer');
+      if (!o.value) return new Response('no', { status: 404 });
+      return new Response(o.value, { headers: { 'content-type': o.metadata?.mime || 'image/jpeg', 'cache-control': 'private, max-age=3600' } });
     }
     m = /^\/ics\/([\w-]+)\/([0-9a-f]+)\.ics$/.exec(p);
     if (m) {
@@ -243,6 +251,15 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
     return json({ ok: true });
   }
   // ---------- copiloto: Andrés pega lo que escribió el cliente y sube sus fotos ----------
+  if ((m = /^\/copiloto\/(\d{8,15})\/captura$/.exec(p)) && req.method === 'POST') {
+    const mime = (req.headers.get('x-mime') || 'image/jpeg').split(';')[0];
+    if (!/^image\/(jpeg|png|webp)$/.test(mime)) return json({ error: 'La captura tiene que ser una imagen (JPG o PNG).' }, 400);
+    const bytes = await req.arrayBuffer();
+    if (bytes.byteLength > 5_000_000) return json({ error: 'La captura es muy grande' }, 400);
+    const id = 'c' + Date.now().toString(36) + crypto.getRandomValues(new Uint32Array(1))[0].toString(36);
+    await env.DOCS.put(`cap/${id}`, bytes, { expirationTtl: 4 * 86_400, metadata: { mime } });
+    return json({ id, url: `${env.PUBLIC_URL}/cap/${id}/${await tokenIcs(env, id)}` });
+  }
   if ((m = /^\/copiloto\/(\d{8,15})\/subir$/.exec(p)) && req.method === 'POST') {
     const mime = (req.headers.get('x-mime') || 'image/jpeg').split(';')[0];
     if (!/^(image\/(jpeg|png|webp|gif)|application\/pdf)$/.test(mime)) return json({ error: 'Solo fotos (JPG, PNG, WEBP) o PDF. Si es HEIC, mandala desde Fotos como JPG.' }, 400);
@@ -256,7 +273,8 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
     if (body.nombre) await env.DB.prepare(`INSERT INTO chats (wa_id, nombre, ultimo) VALUES (?1, ?2, datetime('now'))
       ON CONFLICT(wa_id) DO UPDATE SET nombre=COALESCE(chats.nombre, excluded.nombre)`).bind(waId, String(body.nombre)).run();
     const docs = Array.isArray(body.docs) ? body.docs.map((d: { id: string; url: string; mime: string }) => ({ id: String(d.id), url: String(d.url), mime: String(d.mime) })) : [];
-    const r = await chatStub(env, waId).borrador(waId, String(body.texto ?? ''), docs);
+    const caps = Array.isArray(body.capturas) ? body.capturas.slice(0, 10).map((c: { url: string }) => String(c.url)).filter((u: string) => u.startsWith(`${env.PUBLIC_URL}/cap/`)) : [];
+    const r = await chatStub(env, waId).borrador(waId, String(body.texto ?? ''), docs, caps);
     return json({ ...r, wa: r.texto ? linkWa(waId, r.texto) : null }, r.error ? 500 : 200);
   }
   if (p === '/ajustes' && req.method === 'PUT') {

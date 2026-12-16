@@ -50,7 +50,7 @@ ${req ? `- Requisitos: ${req} Si el cliente no los cumple, decilo con amabilidad
 - Formato de fechas para las herramientas: AAAA-MM-DDTHH:MM, hora de Montevideo.${copiloto ? `
 
 # Modo copiloto
-${H} te pega lo que escribe el cliente y las fotos que manda; tu respuesta es un borrador que ${H} revisa y envía desde su WhatsApp. Escribila lista para mandar, como si hablaras con el cliente. Si ${H} te escribe una instrucción entre corchetes (por ejemplo "[ofrecele el Alto]"), seguila.` : ''}`;
+${H} te pega lo que escribe el cliente y las fotos que manda, o te sube capturas de pantalla de la conversación de WhatsApp (ahí ves también lo que ya le contestó él); tu respuesta es un borrador que ${H} revisa y envía desde su WhatsApp. Escribila lista para mandar, como si hablaras con el cliente. Si ${H} te escribe una instrucción entre corchetes (por ejemplo "[ofrecele el Alto]"), seguila.` : ''}`;
 }
 
 const s = (description: string) => ({ type: 'string' as const, description });

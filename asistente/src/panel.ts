@@ -64,7 +64,7 @@ const DIAS=['dom','lun','mar','mié','jue','vie','sáb'];
 const f=s=>{if(!s)return'';const d=new Date(s.slice(0,16)+':00Z');return DIAS[d.getUTCDay()]+' '+d.getUTCDate()+'/'+(d.getUTCMonth()+1)+' '+s.slice(11,16)};
 let K=new URLSearchParams(location.search).get('k')||localStorage.getItem('k');
 if(K){localStorage.setItem('k',K);history.replaceState(null,'',B+'/panel')}
-let D=null,V='atender',chatAbierto=null,subidos=[];
+let D=null,V='atender',chatAbierto=null,subidos=[],capturas=[];
 // Filtro de días (lo elige Andrés; queda guardado en este navegador). 0 = todos.
 let DV=+(localStorage.getItem('dv')??7);
 function reciente(t){if(!DV||!t)return true;return (new Date(D.ahora+'Z')-new Date(String(t).slice(0,16)+'Z'))/864e5<=DV}
@@ -183,18 +183,28 @@ function nuevoChat(){const w=tel($('#at').value);if(w.length<8)return alert('Rev
 async function subir(input){const w=chatAbierto;for(const file of input.files){$('#subs').insertAdjacentHTML('beforeend','<div class="muted">Subiendo '+esc(file.name)+'…</div>');
  const r=await fetch(B+'/api/copiloto/'+w+'/subir',{method:'POST',headers:{authorization:'Bearer '+K,'x-mime':file.type||'image/jpeg'},body:file}).then(x=>x.json());
  if(r.error){alert(r.error);$('#subs').lastElementChild.remove();continue}subidos.push(r);$('#subs').lastElementChild.innerHTML='📎 '+esc(file.name)+' lista'+(r.alertas?.length?' <span class="alerta">⚠️ '+r.alertas.map(esc).join(' · ')+'</span>':'')}input.value=''}
+async function achicar(file){const u=URL.createObjectURL(file);try{const im=new Image();await new Promise((ok,no)=>{im.onload=ok;im.onerror=no;im.src=u});
+ const s=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight));const c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*s);c.height=Math.round(im.naturalHeight*s);
+ c.getContext('2d').drawImage(im,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(r,'image/jpeg',0.85))}finally{URL.revokeObjectURL(u)}}
+async function capArchivos(files){const w=chatAbierto;const box=$('#caps');if(capturas.length===0)box.innerHTML='';
+ for(const file of files){if(!file||!file.type.startsWith('image/'))continue;box.insertAdjacentHTML('beforeend','<div>Subiendo captura…</div>');const el=box.lastElementChild;
+  try{const blob=await achicar(file);const r=await fetch(B+'/api/copiloto/'+w+'/captura',{method:'POST',headers:{authorization:'Bearer '+K,'x-mime':'image/jpeg'},body:blob}).then(x=>x.json());
+   if(r.error)throw new Error(r.error);capturas.push(r);el.textContent='📷 Captura '+capturas.length+' lista'}catch(e){el.remove();alert('No se pudo subir la captura: '+(e.message||e))}}}
+async function subirCap(input){await capArchivos([...input.files]);input.value=''}
+function pegarCap(e){const f=[...((e.clipboardData&&e.clipboardData.items)||[])].filter(i=>i.type.startsWith('image/')).map(i=>i.getAsFile());if(f.length){e.preventDefault();capArchivos(f)}}
 async function generar(){const b=$('#gen');b.disabled=true;b.textContent='Pensando…';
- try{const r=await api('/copiloto/'+chatAbierto+'/borrador',{method:'POST',body:{texto:$('#tx').value,docs:subidos,nombre:window._nombre||undefined}});
-  subidos=[];window._nombre='';if(r.texto){await abrirChat(chatAbierto);mostrarEnvio(r.derivado?'Esto lo decidís vos':'Respuesta sugerida (podés editarla)',r.texto,r.wa,chatAbierto)}}
+ try{const r=await api('/copiloto/'+chatAbierto+'/borrador',{method:'POST',body:{texto:$('#tx').value,docs:subidos,capturas,nombre:window._nombre||undefined}});
+  subidos=[];capturas=[];window._nombre='';if(r.texto){await abrirChat(chatAbierto);mostrarEnvio(r.derivado?'Esto lo decidís vos':'Respuesta sugerida (podés editarla)',r.texto,r.wa,chatAbierto)}}
  finally{b.disabled=false;b.textContent='Generar respuesta'}}
 function chats(){$('#main').innerHTML='<h2>Conversaciones</h2>'+D.chats.map(c=>{const p=c.pausado_hasta&&c.pausado_hasta>D.ahora;
  return '<div class="card" onclick="abrirChat(\\''+c.wa_id+'\\')"><div style="display:flex;justify-content:space-between"><h3>'+esc(c.nombre||('+'+c.wa_id))+'</h3><span class="muted">'+f(c.ultimo)+'</span></div>'+
  (p?'<span class="badge warn">Atendés vos</span> ':'<span class="badge ok">Asistente</span> ')+(c.atencion?'<span class="badge bad">'+esc(c.atencion)+'</span>':'')+'</div>'}).join('')}
-async function abrirChat(w){chatAbierto=w;V='atender';subidos=[];const r=await api('/chats/'+w+'/mensajes');const c=r.chat||{};const p=c.pausado_hasta&&c.pausado_hasta>D.ahora;
+async function abrirChat(w){chatAbierto=w;V='atender';subidos=[];capturas=[];const r=await api('/chats/'+w+'/mensajes');const c=r.chat||{};const p=c.pausado_hasta&&c.pausado_hasta>D.ahora;
  $('#main').innerHTML='<div class="card"><h3>'+esc(c.nombre||'+'+w)+'</h3><div class="muted"><a href="https://wa.me/'+w+'">Abrir en WhatsApp</a></div>'+
  (D.copiloto?(c.atencion?'<div class="row"><button class="btn s" onclick="chatAccion(\\'reanudar\\')">Marcar resuelto</button></div>':''):'<div class="row">'+(p?'<button class="btn" onclick="chatAccion(\\'reanudar\\')">Que siga el asistente</button>':'<button class="btn s" onclick="chatAccion(\\'pausar\\')">Lo atiendo yo</button>')+'</div>')+'</div>'+
  r.mensajes.map(m=>'<div class="msg '+m.quien+'"><small>'+({cliente:'Cliente',bot:'Asistente',duena:'Enviado',sistema:'Aviso'}[m.quien])+' · '+f(m.ts)+'</small>'+esc(m.texto)+'</div>').join('')+
- (D.copiloto?'<div class="card" style="margin-top:10px"><label>Lo que te escribió el cliente (copialo de WhatsApp y pegalo). Podés agregar una indicación entre corchetes, ej. [ofrecele el Alto]</label><textarea id="tx" rows="4"></textarea>'+
+ (D.copiloto?'<div class="card" style="margin-top:10px"><label>📷 Capturas de la conversación (así ve también lo que le dijiste vos)</label><input type="file" accept="image/*" multiple onchange="subirCap(this)"><div id="caps" class="muted" style="font-size:13px">En la compu podés pegarlas con Ctrl+V en el cuadro de abajo. Se borran solas a los 4 días.</div>'+
+ '<label>Lo que te escribió el cliente (opcional si subiste capturas). Podés agregar una indicación entre corchetes, ej. [ofrecele el Alto]</label><textarea id="tx" rows="4" onpaste="pegarCap(event)"></textarea>'+
  '<label>Fotos o PDF que mandó (libreta, constancia, comprobante)</label><input type="file" accept="image/*,application/pdf" multiple onchange="subir(this)"><div id="subs"></div>'+
  '<div class="row"><button class="btn" id="gen" onclick="generar()">Generar respuesta</button></div></div>':
  '<div class="card" style="margin-top:10px"><textarea id="tx" rows="3" placeholder="Escribir como el negocio…"></textarea><div class="row"><button class="btn" onclick="enviar()">Enviar</button></div></div>');scrollTo(0,document.body.scrollHeight)}
