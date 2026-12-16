@@ -78,7 +78,7 @@ export function datosPlantilla(aj: Ajustes, r: Reserva, modeloId: string, lib: R
   const extranjera = lib.pais && !/^(uruguay|uy)$/i.test(lib.pais.trim());
   const libreta = [extranjera ? lib.pais : lib.departamento, lib.categoria, fechaDoc(lib.vencimiento)].filter(Boolean).join(' ');
   return {
-    nombre: r.nombre ?? '', telefono: r.telefono ?? '', modelo: nombreModelo(aj, modeloId),
+    nombre: r.nombre ?? '', telefono: (r.telefono ?? '').split('\n').map((x) => x.trim()).filter(Boolean).join(' / '), modelo: nombreModelo(aj, modeloId),
     desde: humano(ini), hasta: humano(fin), fechas: `${fechaCorta(ini)} a ${fechaCorta(fin)}`,
     direccion: r.direccion ?? '', barrio: r.barrio ?? '', dias: String(r.dias), total: money(r.total), notas: r.notas ?? '',
     sena: money(aj.sena), resto: money(r.total - aj.sena), horasSena: String(aj.horasParaSena),
@@ -154,7 +154,7 @@ export async function icsDuena(env: Env) {
     const a = lista.find((x) => x.id === r.auto_id);
     const pref = r.estado === 'confirmada' ? '' : r.estado === 'pendiente_sena' ? '💸 ' : '⏳ ';
     const lugar = [r.direccion, r.barrio].filter(Boolean).join(', ');
-    const desc = `${r.nombre ?? ''} ${r.telefono ?? ''}\n${a?.nombre ?? r.auto_id} · ${r.dias} días · ${money(r.total)}\nEstado: ${r.estado}`;
+    const desc = `${r.nombre ?? ''} ${(r.telefono ?? '').split('\n').map((x) => x.trim()).filter(Boolean).join(' / ')}\n${a?.nombre ?? r.auto_id} · ${r.dias} días · ${money(r.total)}\nEstado: ${r.estado}`;
     const i = parseLocal(r.inicio)!, f = parseLocal(r.fin)!;
     ev.push({ uid: `${r.id}-e`, inicio: i, fin: i + 30 * 60_000, titulo: `${pref}🔑 Entregar ${a?.nombre ?? ''} – ${r.nombre ?? ''}`, lugar, desc, avisoMin: aj.avisoMin });
     ev.push({ uid: `${r.id}-d`, inicio: f, fin: f + 30 * 60_000, titulo: `${pref}↩️ Retirar ${a?.nombre ?? ''} – ${r.nombre ?? ''}`, lugar, desc, avisoMin: aj.avisoMin });

@@ -167,7 +167,7 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
   }
   if (p === '/reservas' && req.method === 'POST') {
     const res = await crearReserva(env, {
-      waId: body.telefono ? String(body.telefono).replace(/\D/g, '').replace(/^0?9/, '5989') : null,
+      waId: body.telefono ? String(body.telefono).split('\n')[0].replace(/\D/g, '').replace(/^0?9/, '5989') : null,
       desde: body.desde, hasta: body.hasta, modelo: body.modelo, autoId: body.auto_id || null,
       nombre: body.nombre ?? '', telefono: body.telefono ?? null, edad: body.edad ? Number(body.edad) : null, antiguedad: body.antiguedad ? Number(body.antiguedad) : null, direccion: body.direccion ?? '', barrio: body.barrio ?? '',
       notas: body.notas ?? '', estado: 'confirmada', origen: 'manual', total: body.total ? Number(body.total) : null,
