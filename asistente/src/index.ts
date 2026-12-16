@@ -1,6 +1,6 @@
 import { money, type Ajustes } from './config';
 import {
-  actualizarReserva, autos, chat, disponibilidad, documentosDe, guardarAjustes, leerAjustes, log, pausar, reserva,
+  actualizarReserva, autos, chat, cotizaciones, ocupadas, guardarCotizacion, disponibilidad, documentosDe, guardarAjustes, leerAjustes, log, pausar, reserva,
   type Env, type Reserva,
 } from './db';
 import { ahoraLocal, DAY, diaLocal, fmtLocal, humano, parseLocal } from './fechas';
@@ -163,6 +163,26 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
     });
     return json(res, res.ok ? 200 : 400);
   }
+  if ((m = /^\/reservas\/([\w-]+)$/.exec(p)) && req.method === 'PUT') {
+    const r = await reserva(env, m[1]);
+    if (!r) return json({ error: 'No existe' }, 404);
+    const i = parseLocal(body.inicio ?? r.inicio), f = parseLocal(body.fin ?? r.fin);
+    if (i == null || f == null || f <= i) return json({ error: 'Fechas inválidas' }, 400);
+    const autoId = String(body.auto_id || r.auto_id);
+    const a = (await autos(env)).find((x) => x.id === autoId);
+    if (!a) return json({ error: 'Auto desconocido' }, 400);
+    const choca = (await ocupadas(env, fmtLocal(i), fmtLocal(f), r.id)).find((x) => x.auto_id === autoId);
+    if (choca) return json({ error: `Ese auto ya está ocupado en esas fechas (${choca.nombre ?? ''}).` }, 400);
+    const barrio = String(body.barrio ?? r.barrio ?? '');
+    const c = cotizar(aj, i, f, barrio, a.modelo, { edad: r.edad, antiguedad: r.antiguedad })!;
+    const total = body.total === '' || body.total == null ? c.total : Number(body.total);
+    await actualizarReserva(env, r.id, {
+      auto_id: autoId, inicio: fmtLocal(i), fin: fmtLocal(f), dias: c.dias, total, barrio,
+      nombre: String(body.nombre ?? r.nombre ?? ''), telefono: String(body.telefono ?? r.telefono ?? '') || null,
+      direccion: String(body.direccion ?? r.direccion ?? ''), notas: String(body.notas ?? r.notas ?? ''),
+    });
+    return json({ ok: true, reserva: await reserva(env, r.id) });
+  }
   if (p === '/cotizar' && req.method === 'POST') {
     const i = parseLocal(body.desde), f = parseLocal(body.hasta);
     if (i == null || f == null) return json({ error: 'Fechas inválidas' }, 400);
@@ -172,8 +192,11 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
     if (!c) return json({ error: 'La devolución tiene que ser después de la entrega' }, 400);
     const aviso = problemaDias(aj, i, f);
     const disp = await disponibilidad(env, aj, fmtLocal(i), fmtLocal(f));
+    await guardarCotizacion(env, { quien: 'Panel', edad: conductor.edad, antiguedad: conductor.antiguedad, barrio: body.barrio ?? '',
+      desde: fmtLocal(i), hasta: fmtLocal(f), dias: c.dias, total: c.total });
     return json({ ...c, aviso, texto: `Del ${humano(i)} al ${humano(f)} son *${money(c.total)}*.`, disponibilidad: disp });
   }
+  if (p === '/cotizaciones') return json({ cotizaciones: await cotizaciones(env) });
   if ((m = /^\/chats\/(\w+)\/mensajes$/.exec(p))) {
     const msgs = (await env.DB.prepare(`SELECT quien, texto, ts FROM mensajes WHERE wa_id=?1 ORDER BY id DESC LIMIT 100`).bind(m[1]).all()).results.reverse();
     return json({ chat: await chat(env, m[1]), mensajes: msgs });
