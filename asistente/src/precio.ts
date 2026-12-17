@@ -2,7 +2,8 @@ import type { Ajustes } from './config';
 import { DAY, mmdd } from './fechas';
 
 export function normalizar(s: string | null | undefined): string {
-  return String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
+  // «El Pinar (Canelones)» cuenta como «El Pinar».
+  return String(s ?? '').replace(/\(.*?\)/g, ' ').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
 }
 const en = (lista: string[], barrio: string | null | undefined) => {
   const b = normalizar(barrio);

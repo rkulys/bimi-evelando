@@ -133,3 +133,10 @@ describe('porHueco', () => {
     expect(porHueco(autos, [], '2027-01-04T11:30', '2027-01-08T08:00')[0].id).toBe('j44');
   });
 });
+
+describe('barrio con departamento', () => {
+  it('El Pinar (Canelones) cobra recargo de lejos', () => {
+    const aj = { ...AJUSTES_DEFAULT, recargoLejos: { 'El Pinar': 1000 } };
+    expect(recargoBarrio(aj, 'El Pinar (Canelones)')).toBe(1000);
+  });
+});
