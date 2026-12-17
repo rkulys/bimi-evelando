@@ -140,3 +140,13 @@ describe('barrio con departamento', () => {
     expect(recargoBarrio(aj, 'El Pinar (Canelones)')).toBe(1000);
   });
 });
+
+import { textoAdicionales } from '../src/negocio';
+describe('conductor adicional', () => {
+  it('arma el bloque', () => {
+    const t = textoAdicionales([{ nombre: 'Juan Pérez', cedula: '12345678', categoria: 'A', vencimiento: '2030-01-26', fecha_nacimiento: '1990-01-03' }]);
+    expect(t).toContain('👥 Conductor adicional: Juan Pérez');
+    expect(t).toContain('Categoría y Vto.: A 26/01/30');
+    expect(textoAdicionales(undefined)).toBe('');
+  });
+});

@@ -88,6 +88,7 @@ export const AJUSTES_DEFAULT: Ajustes = {
 Documento: {documento}
 Categoría y Vto.: {categoria} {vencimiento}
 Fecha Nac.: {nacimiento}
+{adicional}
 
 Envío y retiro a domicilio
 > Los peajes se pagan el mismo día de devolución, efectivo o por transferencia a $232 cada pasada y nos manda el comprobante por acá.
