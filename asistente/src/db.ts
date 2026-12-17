@@ -165,7 +165,7 @@ export async function log(env: Env, waId: string, quien: 'cliente' | 'bot' | 'du
 // ---------- historial de cotizaciones (las últimas 30, del panel y del asistente) ----------
 export interface CotizacionGuardada {
   ts: string; quien: string; edad: number | null; antiguedad: number | null; barrio: string;
-  desde: string; hasta: string; dias: number; total: number;
+  desde: string; hasta: string; dias: number; total: number; wa?: string;
 }
 export async function guardarCotizacion(env: Env, c: Omit<CotizacionGuardada, 'ts'>) {
   const lista = await cotizaciones(env);
