@@ -97,7 +97,7 @@ export function datosPlantilla(aj: Ajustes, r: Reserva, modeloId: string, lib: R
     sena: money(r.sena ?? aj.sena), resto: money(r.total - (r.sena ?? aj.sena)), horasSena: String(aj.horasParaSena),
     cedula: cedulaLinda(lib.cedula), documento: cedulaLinda(lib.cedula), libreta, nacimiento: fechaDoc(lib.fecha_nacimiento),
     categoria: lib.categoria ?? '', vencimiento: fechaDoc(lib.vencimiento),
-    departamento: (extranjera ? lib.pais : lib.departamento) ?? '',
+    departamento: (extranjera ? lib.pais : lib.departamento) ?? '', adicional: '',
   };
 }
 /** Reemplaza {campos}. Una línea con campos que quedan todos vacíos se saca (ej. falta leer la libreta). */
@@ -114,8 +114,20 @@ export async function textoReserva(env: Env, r: Reserva) {
   const lib: Record<string, string> = {};
   for (const d of await documentosDe(env, '', r.id)) if (d.tipo?.startsWith('libreta') && d.datos) Object.assign(lib, JSON.parse(d.datos));
   // Lo cargado a mano en la reserva manda sobre lo leído de las fotos.
-  for (const [k, v] of Object.entries(JSON.parse(r.libreta || '{}') as Record<string, string>)) if (v) lib[k] = v;
-  return render(aj.plantillaReserva, datosPlantilla(aj, r, a?.modelo ?? '', lib));
+  const man = JSON.parse(r.libreta || '{}') as Record<string, unknown>;
+  for (const [k, v] of Object.entries(man)) if (v && typeof v === 'string') lib[k] = v;
+  const adicional = textoAdicionales(man.adicionales);
+  let tpl = aj.plantillaReserva;
+  if (adicional && !tpl.includes('{adicional}')) tpl = /\{nacimiento\}.*\n/.test(tpl) ? tpl.replace(/(\{nacimiento\}.*\n)/, '$1{adicional}\n') : tpl + '\n\n{adicional}';
+  return render(tpl, { ...datosPlantilla(aj, r, a?.modelo ?? '', lib), adicional });
+}
+/** Bloque de conductores adicionales para el texto de la reserva. */
+export function textoAdicionales(x: unknown) {
+  if (!Array.isArray(x)) return '';
+  return (x as Record<string, string>[]).map((a) => ['', `👥 Conductor adicional: ${a.nombre ?? ''}`,
+    a.cedula ? `Documento: ${cedulaLinda(a.cedula)}` : '',
+    a.categoria || a.vencimiento ? `Categoría y Vto.: ${[a.categoria, fechaDoc(a.vencimiento)].filter(Boolean).join(' ')}` : '',
+    a.fecha_nacimiento ? `Fecha Nac.: ${fechaDoc(a.fecha_nacimiento)}` : ''].filter((l, i) => i === 0 || l).join('\n')).join('\n').replace(/^\n/, '');
 }
 
 // ---------- calendario ----------

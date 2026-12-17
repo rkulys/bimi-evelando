@@ -21,6 +21,15 @@ const igual = (a: string, b: string) => a.length === b.length && crypto.subtle.t
 function libretaDe(x: unknown): Record<string, string> {
   const o = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>, r: Record<string, string> = {};
   for (const k of ['cedula', 'departamento', 'pais', 'categoria', 'vencimiento', 'fecha_nacimiento']) if (o[k]) r[k] = String(o[k]).trim().slice(0, 60);
+  // Conductores adicionales: nombre + los mismos datos de libreta.
+  if (Array.isArray(o.adicionales)) {
+    const ad = (o.adicionales as unknown[]).slice(0, 4).map((x) => {
+      const a = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>, s: Record<string, string> = {};
+      for (const k of ['nombre', 'cedula', 'departamento', 'pais', 'categoria', 'vencimiento', 'fecha_nacimiento']) if (a[k]) s[k] = String(a[k]).trim().slice(0, 80);
+      return s;
+    }).filter((a) => a.nombre || a.cedula);
+    if (ad.length) (r as Record<string, unknown>).adicionales = ad;
+  }
   return r;
 }
 function chatStub(env: Env, waId: string) {
