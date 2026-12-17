@@ -315,7 +315,13 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
   }
   if ((m = /^\/chats\/(\w+)\/mensajes$/.exec(p))) {
     const msgs = (await env.DB.prepare(`SELECT quien, texto, ts FROM mensajes WHERE wa_id=?1 ORDER BY id DESC LIMIT 100`).bind(m[1]).all()).results.reverse();
-    return json({ chat: await chat(env, m[1]), mensajes: msgs });
+    const ch = await chat(env, m[1]);
+    // Cotizaciones de este cliente con su desglose: solo se muestran en el panel, nunca al cliente.
+    const cots = (await cotizaciones(env)).filter((c) => c.wa ? c.wa === m![1] : c.quien === `+${m![1]}` || (!!ch?.nombre && c.quien === ch.nombre)).slice(0, 3).map((c) => {
+      const i = parseLocal(c.desde), f = parseLocal(c.hasta);
+      return { ...c, desglose: i == null || f == null ? null : cotizar(aj, i, f, c.barrio, undefined, { edad: c.edad, antiguedad: c.antiguedad }) };
+    });
+    return json({ chat: ch, mensajes: msgs, cotizaciones: cots });
   }
   if ((m = /^\/chats\/(\w+)\/(reanudar|pausar|enviar|reiniciar)$/.exec(p)) && req.method === 'POST') {
     const [, waId, accion] = m;

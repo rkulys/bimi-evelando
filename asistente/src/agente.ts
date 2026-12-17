@@ -162,7 +162,7 @@ export async function ejecutar(env: Env, waId: string, nombre: string, input: In
       if (edad == null || antig == null) return 'Error: falta la edad y/o la antigüedad de la libreta. Preguntalas antes de cotizar: cambian el precio.';
       const disp = await disponibilidad(env, aj, fmtLocal(i), fmtLocal(f));
       const c = cotizar(aj, i, f, barrio, str(input.modelo) || null, { edad, antiguedad: antig })!;
-      await guardarCotizacion(env, { quien: (await chat(env, waId))?.nombre || `+${waId}`, edad, antiguedad: antig, barrio, desde: fmtLocal(i), hasta: fmtLocal(f), dias: c.dias, total: c.total });
+      await guardarCotizacion(env, { wa: waId, quien: (await chat(env, waId))?.nombre || `+${waId}`, edad, antiguedad: antig, barrio, desde: fmtLocal(i), hasta: fmtLocal(f), dias: c.dias, total: c.total });
       const notas: string[] = [];
       if (c.diasReales < c.dias) notas.push(`Son ${c.diasReales} día(s) reales; el mínimo para estas fechas es ${c.minimo} días y se cobra eso.`);
       if (!barrio) notas.push('Falta el barrio de entrega: el total puede cambiar. Pedilo antes de dar el precio final.');
