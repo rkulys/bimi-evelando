@@ -150,3 +150,14 @@ describe('conductor adicional', () => {
     expect(textoAdicionales(undefined)).toBe('');
   });
 });
+
+describe('texto con seña pagada', () => {
+  it('no pide la seña si ya pagó', () => {
+    const r = { nombre: 'Juan Pérez', inicio: '2027-01-04T11:30', fin: '2027-01-08T08:00', dias: 4, total: 12000, pagado: 2000 } as never;
+    const t = render(AJUSTES_DEFAULT.plantillaReserva, datosPlantilla(AJUSTES_DEFAULT, r, 'alto'));
+    expect(t).toContain('$12.000 (señado con $2.000)');
+    expect(t).not.toContain('solicitud de pago');
+    expect(t).toContain('El resto ($10.000)');
+    expect(t).not.toMatch(/\n\n\n/);
+  });
+});
