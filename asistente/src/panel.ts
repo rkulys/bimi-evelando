@@ -110,7 +110,7 @@ function barrioDe(c){let b='';try{b=JSON.parse(c.perfil||'{}').barrio_vive||''}c
 function nomC(c,w){const n=String(c.nombre||'').trim()||'+'+(c.wa_id||w),b=barrioDe(c);return b&&!n.toLowerCase().includes(b.toLowerCase())?n+' | '+b:n}
 const auto=id=>D.autos.find(a=>a.id===id)?.nombre||id;
 const EST={pendiente_docs:['warn','Faltan documentos'],pendiente_aprobacion:['warn','Para aprobar'],pendiente_sena:['warn','Esperando seña'],vencida:['bad','Seña vencida'],confirmada:['ok','Confirmada'],cancelada:['','Cancelada'],rechazada:['bad','Rechazada']};
-const TIPO={libreta_frente:'Libreta frente',libreta_dorso:'Libreta dorso',constancia_domicilio:'Domicilio',comprobante_sena:'Seña'};
+const TIPO={libreta_frente:'Libreta frente',libreta_dorso:'Libreta dorso',constancia_domicilio:'Domicilio',comprobante_sena:'Seña',adicional_frente:'Adicional frente',adicional_dorso:'Adicional dorso'};
 const CAMPO={primer_nombre:'Nombre',primer_apellido:'Apellido',cedula:'Cédula',fecha_nacimiento:'Nac.',departamento:'Depto.',categoria:'Cat.',vencimiento:'Vence'};
 function libMan(r){try{return JSON.parse(r&&r.libreta||'{}')||{}}catch(e){return {}}}
 function libTodo(r){const d={};((r&&r.docs)||[]).forEach(x=>{if(x.tipo&&x.tipo.startsWith('libreta')&&x.datos){try{Object.entries(JSON.parse(x.datos)).forEach(([k,v])=>{if(v)d[k]=v})}catch(e){}}});Object.entries(libMan(r)).forEach(([k,v])=>{if(v)d[k]=v});return d}

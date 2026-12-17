@@ -4,7 +4,7 @@ import {
   type Env, type Reserva,
 } from './db';
 import { ahoraLocal, DAY, diaLocal, fmtLocal, humano, parseLocal } from './fechas';
-import { registrarPago, aprobar, asegurarAuto, avisarDuena, crearReserva, enCopiloto, guardarDocumento, icsCliente, icsDuena, linkWa, senaRecibida, textoReserva, tokenIcs } from './negocio';
+import { registrarPago, aprobar, asegurarAuto, avisarDuena, crearReserva, enCopiloto, guardarDocumento, icsCliente, icsDuena, linkIcs, linkWa, senaRecibida, textoReserva, tokenIcs } from './negocio';
 import { PANEL_HTML } from './panel';
 import { LOGO_PNG } from './logo';
 import { cotizar, problemaDias } from './precio';
@@ -171,7 +171,7 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
     if (accion === 'sena') return json(await senaRecibida(env, id));
     const r = await reserva(env, id);
     if (!r) return json({ error: 'No existe' }, 404);
-    if (accion === 'texto') return json({ texto: await textoReserva(env, r) });
+    if (accion === 'texto') return json({ texto: `${await textoReserva(env, r)}\n\n📅 Agregá la entrega y la devolución a tu calendario: ${await linkIcs(env, r.id)}` });
     await actualizarReserva(env, id, { estado: accion === 'rechazar' ? 'rechazada' : 'cancelada', notas: `${r.notas ?? ''} ${body.motivo ?? ''}`.trim() });
     if (r.wa_id && body.mensaje) {
       if (enCopiloto(env)) return json({ ok: true, wa: linkWa(r.wa_id, String(body.mensaje)) });
