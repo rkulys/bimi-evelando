@@ -90,11 +90,14 @@ export function datosPlantilla(aj: Ajustes, r: Reserva, modeloId: string, lib: R
   const ini = parseLocal(r.inicio)!, fin = parseLocal(r.fin)!;
   const extranjera = lib.pais && !/^(uruguay|uy)$/i.test(lib.pais.trim());
   const libreta = [extranjera ? lib.pais : lib.departamento, lib.categoria, fechaDoc(lib.vencimiento)].filter(Boolean).join(' ');
+  // Si ya pagó algo (la seña), el texto lo dice y no le pide la seña de nuevo.
+  const pagado = Number(r.pagado) || 0, resto = r.total - (pagado || (r.sena ?? aj.sena));
   return {
     nombre: r.nombre ?? '', telefono: (r.telefono ?? '').split('\n').map((x) => telLindo(x.trim())).filter(Boolean).join(' / '), modelo: nombreModelo(aj, modeloId),
     desde: humano(ini), hasta: humano(fin), fechas: `${fechaCorta(ini)} a ${fechaCorta(fin)}`,
     direccion: r.direccion ?? '', barrio: r.barrio ?? '', dias: String(r.dias), total: money(r.total), notas: r.notas ?? '',
-    sena: money(r.sena ?? aj.sena), resto: money(r.total - (r.sena ?? aj.sena)), horasSena: String(aj.horasParaSena),
+    senado: pagado >= r.total ? ' (pagado)' : pagado > 0 ? ` (señado con ${money(pagado)})` : '',
+    sena: pagado ? '' : money(r.sena ?? aj.sena), resto: resto > 0 ? money(resto) : '', horasSena: pagado ? '' : String(aj.horasParaSena),
     cedula: cedulaLinda(lib.cedula), documento: cedulaLinda(lib.cedula), libreta, nacimiento: fechaDoc(lib.fecha_nacimiento),
     categoria: lib.categoria ?? '', vencimiento: fechaDoc(lib.vencimiento),
     departamento: (extranjera ? lib.pais : lib.departamento) ?? '', adicional: '',
@@ -106,7 +109,7 @@ export function render(tpl: string, d: Record<string, string>) {
     const campos = [...linea.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).filter((k) => k in d);
     if (campos.length && campos.every((k) => !d[k])) return [];
     return [linea.replace(/\{(\w+)\}/g, (m, k) => (k in d ? d[k] : m))];
-  }).join('\n');
+  }).join('\n').replace(/\n{3,}/g, '\n\n');
 }
 export async function textoReserva(env: Env, r: Reserva) {
   const aj = await leerAjustes(env);

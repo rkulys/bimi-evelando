@@ -79,7 +79,7 @@ export const AJUSTES_DEFAULT: Ajustes = {
 👤 Cliente: {nombre}
 📱 Celular: {telefono}
 🚗 Auto: {modelo}
-💰 Total: {total}
+💰 Total: {total}{senado}
 
 📍 Entrega: {desde}
 📍 Devolución: {hasta}
