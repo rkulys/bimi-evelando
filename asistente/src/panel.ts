@@ -45,7 +45,8 @@ h2.sec .tg{display:inline-flex;align-items:center;justify-content:center;width:2
 .cal .bg{border-left:1px solid #eee}
 .cal i{display:flex;align-items:center;font-style:normal;z-index:2;height:20px;border-radius:5px;color:#fff;font-size:11px;padding:0 4px;overflow:hidden;text-overflow:ellipsis;justify-content:flex-start;cursor:pointer;margin:0 1px}
 .cal i.c{background:#2fa463}.cal i.p{background:#f0a531}
-.calnav{display:flex;gap:6px;align-items:center;margin:0 0 8px}.calnav .btn{padding:6px 12px}
+.calnav{display:flex;gap:6px;align-items:center;margin:0 0 8px}
+#calfull{position:fixed;inset:0;z-index:50;background:var(--bg,#f4f4f2);padding:14px 18px;overflow:auto}#calfull .cal{font-size:13px;row-gap:5px}#calfull .cal i{height:26px;font-size:13px}#calfull .cal .cl{font-size:13px}.calnav .btn{padding:6px 12px}
 .libres{display:flex;flex-wrap:wrap;gap:6px}.libres span{background:#f7f7f4;border:1px solid var(--line);border-radius:99px;padding:5px 10px;font-size:13px}
 .barra{display:flex;gap:8px;align-items:center;margin:2px 0 4px}.barra>*{white-space:nowrap}.barra select{font-size:15px;min-height:40px}.barra select{width:auto;padding:7px 9px}.barra .btn{margin-left:auto;padding:8px 12px;font-size:15px}
 .fila{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid #f0f0ec;cursor:pointer}.fila:last-child{border-bottom:0}
@@ -197,9 +198,11 @@ function agenda(act){const hoy=D.ahora.slice(0,10),lim=ms(hoy+'T00:00')+15*864e5
 function tira(rs){const t0=ms(D.ahora.slice(0,10)+'T00:00'),span=30*864e5;
  return '<div class="tira">'+rs.map(r=>{const a=Math.max(0,(ms(r.inicio)-t0)/span*100),b=Math.min(100,(ms(r.fin)-t0)/span*100);if(b<=0||a>=100)return '';
   return '<i class="'+(r.estado==='confirmada'?'c':'p')+'" style="left:'+a.toFixed(2)+'%;width:'+Math.max(1.5,b-a).toFixed(2)+'%" title="'+esc(r.nombre||'')+'" onclick="verReserva(\\''+r.id+'\\')"></i>'}).join('')+'</div><div class="tiraeje"><span>hoy</span><span>1 sem</span><span>2 sem</span><span>3 sem</span><span>30 días</span></div>'}
-let CALD=+(localStorage.getItem('cald')||14),CALO=0;
-function calMover(n){CALO=n?CALO+n:0;reservas()}
-function calDias(n){CALD=+n;localStorage.setItem('cald',n);reservas()}
+let CALD=+(localStorage.getItem('cald')||14),CALO=0,CALG=false;
+function calMover(n){CALO=n?CALO+n:0;reservas();if(CALG)calAmpliar(true)}
+function calDias(n){CALD=+n;localStorage.setItem('cald',n);reservas();if(CALG)calAmpliar(true)}
+function calAmpliar(on){CALG=on;document.getElementById('calfull')?.remove();if(on){const d=document.createElement('div');d.id='calfull';d.innerHTML=calendario();document.body.appendChild(d)}}
+addEventListener('keydown',e=>{if(e.key==='Escape'&&CALG)calAmpliar(false)});
 function calendario(){const hoy=D.ahora.slice(0,10),t0=ms(hoy+'T00:00')+CALO*864e5,N=CALD,dias=[];
  for(let i=0;i<N;i++)dias.push(new Date(t0+i*864e5).toISOString().slice(0,10));
  const rs=D.reservas.filter(r=>ACT.includes(r.estado)),ultimo=dias[N-1];
@@ -216,8 +219,8 @@ function calendario(){const hoy=D.ahora.slice(0,10),t0=ms(hoy+'T00:00')+CALO*864
   rs.filter(r=>r.auto_id===a.id&&r.inicio.slice(0,10)<=ultimo&&r.fin.slice(0,10)>=dias[0]).forEach(r=>{const c1=col(r.inicio,false),c2=Math.max(c1+1,col(r.fin,true));
    h+='<i class="'+(r.estado==='confirmada'?'c':'p')+'" style="grid-row:'+row+';grid-column:'+c1+' / '+c2+'" title="'+esc((r.nombre||r.wa_id)+' · '+f(r.inicio)+' → '+f(r.fin))+'" onclick="verReserva(\\''+r.id+'\\')">'+esc((r.nombre||r.wa_id||'').split(' ')[0])+'</i>'})});
  const desde=new Date(t0).toISOString().slice(0,10);
- return '<div class="calnav"><button class="btn s" onclick="calMover(-7)">◀</button><button class="btn s" onclick="calMover(0)">Hoy</button><button class="btn s" onclick="calMover(7)">▶</button><span class="muted" style="flex:1">'+nomDia(desde)+' → '+nomDia(ultimo)+'</span><select onchange="calDias(this.value)" style="width:auto"><option value="14"'+(N===14?' selected':'')+'>14 días</option><option value="30"'+(N===30?' selected':'')+'>30 días</option></select></div>'+
-  '<div class="cal" style="grid-template-columns:88px repeat('+(2*N)+',minmax(17px,1fr))">'+h+'</div>'+
+ return '<div class="calnav"><button class="btn s" onclick="calMover(-7)">◀</button><button class="btn s" onclick="calMover(0)">Hoy</button><button class="btn s" onclick="calMover(7)">▶</button><span class="muted" style="flex:1">'+nomDia(desde)+' → '+nomDia(ultimo)+'</span><select onchange="calDias(this.value)" style="width:auto"><option value="14"'+(N===14?' selected':'')+'>14 días</option><option value="30"'+(N===30?' selected':'')+'>30 días</option><option value="60"'+(N===60?' selected':'')+'>60 días</option></select>'+(CALG?'<button class="btn" onclick="calAmpliar(false)">✕ Cerrar</button>':'<button class="btn s" title="Ver el calendario en toda la pantalla" onclick="calAmpliar(true)">⛶ Ampliar</button>')+'</div>'+
+  '<div class="cal" style="grid-template-columns:'+(CALG?140:88)+'px repeat('+(2*N)+',minmax(17px,1fr))">'+h+'</div>'+
   '<div class="ley" style="margin:6px 4px 0"><b style="background:#2fa463;margin-left:0"></b>confirmada<b style="background:#f0a531"></b>pendiente · Libres = autos sin alquiler ese día (el de devolución cuenta libre) · tocá una barra para abrirla</div>'}
 function reservas(){const cmp=(a,b)=>a[ORD].localeCompare(b[ORD]);
  const act=D.reservas.filter(r=>ACT.includes(r.estado)&&r.fin>=D.ahora).sort(cmp);
@@ -319,7 +322,7 @@ async function cot(){if(!$('#cd').value||!$('#ch').value)return alert('Elegí la
  const r=await api('/cotizar',{method:'POST',body:{edad:$('#ce').value,antiguedad:$('#ca').value,barrio:$('#cb').value,desde:$('#cd').value+'T'+($('#cdh').value||'11:30'),hasta:$('#ch').value+'T'+($('#chh').value||'08:00')}});if(r.error)return;
  $('#cr').innerHTML='<div class="card"><h3>'+money(r.total)+' · '+r.dias+' días</h3>'+(r.aviso?'<div class="alerta">'+esc(r.aviso)+'</div>':'')+desglose(r)+'<div class="pre">'+esc(r.texto)+'</div><div class="row"><button class="btn s" onclick="navigator.clipboard.writeText('+esc(JSON.stringify(r.texto))+')">Copiar</button></div>'+
  r.disponibilidad.map(d=>'<div class="muted">'+esc(d.nombre)+': '+(d.libres.length?'<span class="badge ok">'+d.libres.length+' libre(s)</span>':'<span class="badge bad">ocupado</span>')+'</div>').join('')+'</div>';historial()}
-function verReserva(id){const r=D.reservas.find(x=>x.id===id);if(!r)return alert('No la encuentro; recargá la página.');V='reservas';
+function verReserva(id){if(CALG)calAmpliar(false);const r=D.reservas.find(x=>x.id===id);if(!r)return alert('No la encuentro; recargá la página.');V='reservas';
  const v=(k)=>esc(r[k]??'');
  $('#main').innerHTML='<div class="barra"><button class="btn s" style="margin-left:0" onclick="ver(V)">← Volver</button><button class="btn" onclick="copiarTexto(window._rid)">📋 Reserva para el cliente</button></div>'+tarjeta(r,'')+
  sec('cobrar','💳 Cobrar',cobrar(r))+sec('rpago','💵 Pago','<div class="card">'+L('Cobrado hasta ahora',HI.cobrado)+'<input id="pm" type="number" value="'+(r.pagado||'')+'" placeholder="0">'+L('Cómo y cuándo',HI.como)+'<input id="pn" value="'+v('pago_nota')+'" placeholder="Ej: Stripe 15/12 13:45">'+
