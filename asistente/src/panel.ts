@@ -113,7 +113,8 @@ const EST={pendiente_docs:['warn','Faltan documentos'],pendiente_aprobacion:['wa
 const TIPO={libreta_frente:'Libreta frente',libreta_dorso:'Libreta dorso',constancia_domicilio:'Domicilio',comprobante_sena:'Seña'};
 const CAMPO={primer_nombre:'Nombre',primer_apellido:'Apellido',cedula:'Cédula',fecha_nacimiento:'Nac.',departamento:'Depto.',categoria:'Cat.',vencimiento:'Vence'};
 function libMan(r){try{return JSON.parse(r&&r.libreta||'{}')||{}}catch(e){return {}}}
-function libCampos(p,r){const l=libMan(r),v=k=>esc(l[k]||'');
+function libTodo(r){const d={};((r&&r.docs)||[]).forEach(x=>{if(x.tipo&&x.tipo.startsWith('libreta')&&x.datos){try{Object.entries(JSON.parse(x.datos)).forEach(([k,v])=>{if(v)d[k]=v})}catch(e){}}});Object.entries(libMan(r)).forEach(([k,v])=>{if(v)d[k]=v});return d}
+function libCampos(p,r){const l=libTodo(r),v=k=>esc(l[k]||'');
  return '<div class="row" style="margin:0;gap:8px"><div style="flex:1">'+L('Cédula','Cédula o documento del conductor.')+'<input id="'+p+'ced" value="'+v('cedula')+'"></div><div style="flex:1">'+L('Nacimiento')+'<input id="'+p+'nac" type="date" value="'+v('fecha_nacimiento')+'"></div></div>'+
  '<div class="row" style="margin:0;gap:8px"><div style="flex:2">'+L('Libreta: depto. o país','Ej. Montevideo, Canelones, o el país si es extranjera.')+'<input id="'+p+'dep" value="'+v('departamento')+'"></div><div style="flex:1">'+L('Categoría')+'<input id="'+p+'cat" value="'+v('categoria')+'"></div></div>'+
  '<div class="row" style="margin:0;gap:8px"><div style="flex:1">'+L('Vence libreta')+'<input id="'+p+'ven" type="date" value="'+v('vencimiento')+'"></div><div style="flex:1">'+L('Seña pagada','Lo que ya pagó de seña; se descuenta de lo que falta cobrar. Vacío = la seña de Ajustes, sin pagar.')+'<input id="'+p+'sen" type="number" value="'+(r&&r.sena!=null?r.sena:'')+'"></div></div>'}
@@ -174,7 +175,9 @@ async function sena(id){if(!confirm('¿Ya verificaste la transferencia de la se�
 async function rech(id){const msg=prompt('Mensaje para el cliente (vacío para no mandar nada; podés escribirle vos desde WhatsApp):','');if(msg===null)return;
  const r=await api('/reservas/'+id+'/rechazar',{method:'POST',body:{mensaje:msg||undefined}});if(r.wa)mostrarEnvio('Mandale el mensaje',msg,r.wa,D.reservas.find(x=>x.id===id)?.wa_id);cargar()}
 async function cancelar(id){if(!confirm('¿Cancelar esta reserva y liberar el auto?'))return;await api('/reservas/'+id+'/cancelar',{method:'POST',body:{}});cargar()}
-async function copiarTexto(id){const r=await api('/reservas/'+id+'/texto',{method:'POST'});await navigator.clipboard.writeText(r.texto).catch(()=>prompt('Texto:',r.texto));alert('Copiado')}
+async function copiarTexto(id){const r=await api('/reservas/'+id+'/texto',{method:'POST'});const rv=D.reservas.find(x=>x.id===id)||{};const w=String(rv.wa_id||'').replace(/\\D/g,'');window._txr=r.texto||'';
+ modal('<h3>Reserva para el cliente</h3><textarea id="txr" rows="14" style="width:100%">'+esc(window._txr)+'</textarea><div class="row"><button class="btn s" onclick="copiarTxr()">📋 Copiar</button>'+(w?'<a class="btn" style="text-align:center;text-decoration:none" target="_blank" href="https://wa.me/'+w+'?text='+encodeURIComponent(window._txr)+'">💬 Abrir WhatsApp</a>':'')+'</div>')}
+function copiarTxr(){const t=$('#txr');t.select();(navigator.clipboard?navigator.clipboard.writeText(t.value):Promise.reject()).then(()=>alert('Copiado'),()=>{document.execCommand('copy');alert('Copiado')})}
 let ORD=localStorage.getItem('ord')||'inicio';
 function cambiarOrden(v){ORD=v;localStorage.setItem('ord',v);reservas()}
 const ACT=['confirmada','pendiente_sena','pendiente_aprobacion','pendiente_docs'];
@@ -314,7 +317,7 @@ async function cot(){if(!$('#cd').value||!$('#ch').value)return alert('Elegí la
  r.disponibilidad.map(d=>'<div class="muted">'+esc(d.nombre)+': '+(d.libres.length?'<span class="badge ok">'+d.libres.length+' libre(s)</span>':'<span class="badge bad">ocupado</span>')+'</div>').join('')+'</div>';historial()}
 function verReserva(id){const r=D.reservas.find(x=>x.id===id);if(!r)return alert('No la encuentro; recargá la página.');V='reservas';
  const v=(k)=>esc(r[k]??'');
- $('#main').innerHTML='<div class="barra"><button class="btn s" style="margin-left:0" onclick="ver(V)">← Volver</button></div>'+tarjeta(r,'')+
+ $('#main').innerHTML='<div class="barra"><button class="btn s" style="margin-left:0" onclick="ver(V)">← Volver</button><button class="btn" onclick="copiarTexto(window._rid)">📋 Reserva para el cliente</button></div>'+tarjeta(r,'')+
  sec('cobrar','💳 Cobrar',cobrar(r))+sec('rpago','💵 Pago','<div class="card">'+L('Cobrado hasta ahora',HI.cobrado)+'<input id="pm" type="number" value="'+(r.pagado||'')+'" placeholder="0">'+L('Cómo y cuándo',HI.como)+'<input id="pn" value="'+v('pago_nota')+'" placeholder="Ej: Stripe 15/12 13:45">'+
  '<div class="row"><button class="btn" onclick="pagoTodo(window._rid)">Pagó todo</button><button class="btn s" onclick="guardarPago(window._rid)">Guardar pago</button></div></div>')+
  sec('reditar','✏️ Editar','<div class="card">'+L('Auto',HI.auto)+'<select id="ea">'+D.autos.map(a=>'<option value="'+a.id+'"'+(a.id===r.auto_id?' selected':'')+'>'+esc(a.nombre)+'</option>').join('')+'</select>'+
