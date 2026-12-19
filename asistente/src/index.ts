@@ -159,7 +159,7 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
       faltan: r.estado === 'pendiente_docs' && r.wa_id ? (await revisarCompleta(env, r.wa_id, r.id, false)).falta : [],
     })));
     const chats = (await env.DB.prepare(`SELECT * FROM chats ORDER BY ultimo DESC LIMIT 300`).all()).results;
-    const avisos = (await env.DB.prepare(`SELECT texto, ts FROM mensajes WHERE wa_id='duena' ORDER BY id DESC LIMIT 20`).all()).results;
+    const avisos = (await env.DB.prepare(`SELECT texto, ts FROM mensajes WHERE wa_id='duena' AND ts >= ?1 ORDER BY id DESC LIMIT 20`).bind(fmtLocal(ahoraLocal() - DAY)).all()).results;
     return json({ reservas: conDocs, chats, avisos, autos: await autos(env), ajustes: aj, ahora: fmtLocal(ahoraLocal()), calUrl: `${env.PUBLIC_URL}/cal/${env.CAL_TOKEN}.ics`, copiloto: enCopiloto(env) });
   }
   if ((m = /^\/doc\/([\w-]+)$/.exec(p))) return servirDoc(env, m[1]);

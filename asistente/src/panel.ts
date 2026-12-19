@@ -129,7 +129,7 @@ function libreta(r){const d={};(r.docs||[]).forEach(x=>{if(x.tipo&&x.tipo.starts
 function alertas(r){const a=(r.docs||[]).flatMap(d=>d.alertas?JSON.parse(d.alertas):[]);return a.length?'<div class="alerta">⚠️ <b>Revisá los documentos:</b> '+a.map(esc).join(' · ')+'</div>':''}
 function modal(h){cerrar();const m=document.createElement('div');m.id='modal';m.innerHTML='<div class="card">'+h+'<div class="row"><button class="btn s" onclick="cerrar()">Cerrar</button></div></div>';let ab=null,ed=false;m.oninput=()=>{ed=true};m.onmousedown=e=>{ab=e.target};m.onclick=e=>{if(e.target===m&&ab===m&&!ed)cerrar()};document.body.appendChild(m)}
 function cerrar(){document.getElementById('modal')?.remove()}
-function mostrarEnvio(titulo,texto,wa,w){modal('<h3>'+esc(titulo)+'</h3><textarea id="envtx" rows="10">'+esc(texto)+'</textarea><div class="row">'+
+function mostrarEnvio(titulo,texto,wa,w){modal('<h3>'+esc(titulo)+'</h3><textarea id="envtx" rows="10">'+esc(texto)+'</textarea><div class="muted" style="font-size:13px">✏️ Hacé los cambios acá, antes de enviar: lo que cambies después en WhatsApp no queda guardado en el chat.</div><div class="row">'+
  (wa?'<button class="btn" onclick="abrirWa(\\''+(w||'')+'\\')">Enviar por WhatsApp</button>':'')+'<button class="btn s" onclick="copiarEnv(\\''+(w||'')+'\\')">Copiar</button></div>')}
 function waLink(w,t){return 'https://wa.me/'+w+'?text='+encodeURIComponent(t)}
 async function anotarEnviado(w,t){if(w)await api('/chats/'+w+'/enviar',{method:'POST',body:{texto:t}}).catch(()=>{})}
