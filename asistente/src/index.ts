@@ -6,7 +6,7 @@ import {
 import { ahoraLocal, DAY, diaLocal, fmtLocal, humano, parseLocal } from './fechas';
 import { agregarPago, quitarPago, registrarPago, aprobar, asegurarAuto, avisarDuena, crearReserva, enCopiloto, guardarDocumento, icsCliente, icsDuena, linkIcs, linkWa, senaRecibida, textoReserva, tokenIcs } from './negocio';
 import { PANEL_HTML } from './panel';
-import { LOGO_PNG } from './logo';
+import { LOGO_PNG, LOGO_192, LOGO_512 } from './logo';
 import { cotizar, problemaDias } from './precio';
 import { enviarTexto, firmaValida, leerWebhook } from './whatsapp';
 import { leerReservaPegada, revisarCompleta } from './agente';
@@ -15,6 +15,17 @@ export { Chat } from './chat';
 
 const json = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8' } });
+// Cabeceras para el panel y su API: no indexar, no guardar en caché, no meterlo en otra página.
+const SEG: Record<string, string> = {
+  'x-robots-tag': 'noindex, nofollow',
+  'x-frame-options': 'DENY',
+  'referrer-policy': 'no-referrer',
+  'x-content-type-options': 'nosniff',
+  'content-security-policy': "frame-ancestors 'none'; base-uri 'none'; object-src 'none'",
+  'cache-control': 'no-store',
+};
+const conSeg = (r: Response) => { const h = new Headers(r.headers); for (const [k, v] of Object.entries(SEG)) if (k !== 'cache-control' || !h.has(k)) h.set(k, v); return new Response(r.body, { status: r.status, headers: h }); };
+const png = (b64: string) => new Response(Uint8Array.from(atob(b64), c => c.charCodeAt(0)), { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } });
 const igual = (a: string, b: string) => a.length === b.length && crypto.subtle.timingSafeEqual(new TextEncoder().encode(a), new TextEncoder().encode(b));
 
 /** Datos de libreta cargados a mano: solo estos campos, como texto. */
@@ -92,13 +103,36 @@ export default {
     }
 
     // ---------- panel ----------
-    if (p === '/logo.png') return new Response(Uint8Array.from(atob(LOGO_PNG), c => c.charCodeAt(0)), { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } });
-    if (p === '/' || p === '/panel') return new Response(PANEL_HTML.replace('const B=""', `const B=${JSON.stringify(base)}`), { headers: { 'content-type': 'text/html; charset=utf-8' } });
+    if (p === '/logo.png') return png(LOGO_PNG);
+    if (p === '/icono-192.png') return png(LOGO_192);
+    if (p === '/icono-512.png') return png(LOGO_512);
+    if (p === '/manifest.webmanifest') return conSeg(new Response(JSON.stringify({
+      name: 'Don Andrés Rent a Car', short_name: 'Don Andrés', start_url: `${base}/panel`, scope: `${base}/`, display: 'standalone',
+      background_color: '#f4f4f2', theme_color: '#ffffff', lang: 'es',
+      icons: [{ src: `${base}/icono-192.png`, sizes: '192x192', type: 'image/png' }, { src: `${base}/icono-512.png`, sizes: '512x512', type: 'image/png' }],
+    }), { headers: { 'content-type': 'application/manifest+json' } }));
+    if (p === '/panel/' || p === '/panel/index.html') return Response.redirect(`${url.origin}${base}/panel`, 301);
+    if (p === '/' || p === '/panel') return conSeg(new Response(PANEL_HTML.replace('const B=""', `const B=${JSON.stringify(base)}`), { headers: { 'content-type': 'text/html; charset=utf-8' } }));
+    // Foto o PDF de un documento: link firmado que vence en 12 horas (la clave del panel nunca va en el link).
+    m = /^\/vdoc\/([\w-]+)\/(\d+)\/([0-9a-f]+)$/.exec(p);
+    if (m) {
+      if (+m[2] < Date.now() / 1000 || !igual(m[3], await tokenIcs(env, `doc:${m[1]}:${m[2]}`))) return conSeg(new Response('El link venció: volvé a abrir la reserva en el panel.', { status: 403 }));
+      const r = await servirDoc(env, m[1]);
+      const h = new Headers(r.headers); h.set('cache-control', 'private, max-age=3600');
+      return conSeg(new Response(r.body, { status: r.status, headers: h }));
+    }
     if (p.startsWith('/api/')) {
-      const k = req.headers.get('authorization')?.replace(/^Bearer /, '') ?? url.searchParams.get('k') ?? '';
-      if (!env.PANEL_TOKEN || !igual(k, env.PANEL_TOKEN)) return json({ error: 'No autorizado' }, 401);
-      try { return await api(req, env, url, ctx); }
-      catch (e) { return json({ error: (e as Error).message }, 500); }
+      const k = req.headers.get('authorization')?.replace(/^Bearer /, '') ?? '';
+      if (!env.PANEL_TOKEN || !igual(k, env.PANEL_TOKEN)) {
+        // Freno a quien prueba claves: más de 10 errores en 15 minutos desde la misma IP lo bloquea un rato.
+        const ip = req.headers.get('cf-connecting-ip') || 'x', rk = `rl:${ip}`;
+        const n = +((await env.DOCS.get(rk)) || 0);
+        if (n >= 10) return conSeg(json({ error: 'Demasiados intentos. Probá de nuevo en 15 minutos.' }, 429));
+        if (k) ctx.waitUntil(env.DOCS.put(rk, String(n + 1), { expirationTtl: 900 }));
+        return conSeg(json({ error: 'No autorizado' }, 401));
+      }
+      try { return conSeg(await api(req, env, url, ctx)); }
+      catch (e) { return conSeg(json({ error: (e as Error).message }, 500)); }
     }
     return new Response('Don Andrés Rent a Car', { status: 404 });
   },
@@ -149,12 +183,13 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
   let m: RegExpExecArray | null;
 
   if (p === '/resumen') {
+    const vence = (Math.ceil(Date.now() / 21600000) + 1) * 21600; // mismo link por 6 h (las fotos quedan en caché), vale de 6 a 12 h
     const desde = fmtLocal(ahoraLocal() - DAY);
     const rs = (await env.DB.prepare(`SELECT * FROM reservas WHERE (estado IN ('pendiente_docs','pendiente_aprobacion','pendiente_sena','vencida','confirmada') AND fin >= ?1)
       OR actualizado >= ?1 ORDER BY inicio`).bind(desde).all<Reserva>()).results;
     const conDocs = await Promise.all(rs.map(async (r) => ({
       ...r,
-      docs: (await documentosDe(env, '', r.id)).map((d) => ({ id: d.id, tipo: d.tipo, mime: d.mime, datos: d.datos, observaciones: d.observaciones, alertas: d.alertas })),
+      docs: await Promise.all((await documentosDe(env, '', r.id)).map(async (d) => ({ u: `/vdoc/${d.id}/${vence}/${await tokenIcs(env, `doc:${d.id}:${vence}`)}`, id: d.id, tipo: d.tipo, mime: d.mime, datos: d.datos, observaciones: d.observaciones, alertas: d.alertas }))),
       autoOcupado: ['pendiente_docs', 'pendiente_aprobacion', 'vencida'].includes(r.estado) ? !(await asegurarAuto(env, r)).ok : false,
       faltan: r.estado === 'pendiente_docs' && r.wa_id ? (await revisarCompleta(env, r.wa_id, r.id, false)).falta : [],
       pagos: (await env.DB.prepare(`SELECT id, monto, fecha, nota, medio, recargo FROM pagos WHERE reserva_id=?1 ORDER BY fecha`).bind(r.id).all()).results,
