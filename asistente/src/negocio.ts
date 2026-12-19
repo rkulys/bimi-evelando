@@ -19,7 +19,7 @@ export interface NuevaReserva {
   waId: string | null; desde: string; hasta: string; modelo: string; barrio: string; direccion: string;
   nombre: string; telefono?: string | null; edad?: number | null; antiguedad?: number | null; notas?: string;
   estado?: Reserva['estado']; origen?: string; autoId?: string | null; total?: number | null;
-  libreta?: Record<string, string>; sena?: number | null;
+  libreta?: Record<string, string>; sena?: number | null; excepcionFinde?: boolean;
 }
 /** Edad cumplida en la fecha dada (ambas YYYY-MM-DD…). */
 export function edadEn(nac: string, fecha: string): number | null {
@@ -34,7 +34,7 @@ export async function crearReserva(env: Env, n: NuevaReserva): Promise<{ ok: tru
   const i = parseLocal(n.desde), f = parseLocal(n.hasta);
   if (i == null || f == null || f <= i) return { ok: false, error: 'Fechas inválidas.' };
   const dias = problemaDias(aj, i, f);
-  if (dias && n.origen !== 'manual') return { ok: false, error: dias };
+  if (dias && n.origen !== 'manual' && !n.excepcionFinde) return { ok: false, error: dias };
   const ini = fmtLocal(i), fin = fmtLocal(f);
   let autoId = n.autoId ?? null;
   if (!autoId) {
