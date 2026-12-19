@@ -4,7 +4,7 @@ import {
   type Env, type Reserva,
 } from './db';
 import { ahoraLocal, DAY, diaLocal, fmtLocal, humano, parseLocal } from './fechas';
-import { registrarPago, aprobar, asegurarAuto, avisarDuena, crearReserva, enCopiloto, guardarDocumento, icsCliente, icsDuena, linkIcs, linkWa, senaRecibida, textoReserva, tokenIcs } from './negocio';
+import { agregarPago, quitarPago, registrarPago, aprobar, asegurarAuto, avisarDuena, crearReserva, enCopiloto, guardarDocumento, icsCliente, icsDuena, linkIcs, linkWa, senaRecibida, textoReserva, tokenIcs } from './negocio';
 import { PANEL_HTML } from './panel';
 import { LOGO_PNG } from './logo';
 import { cotizar, problemaDias } from './precio';
@@ -157,6 +157,7 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
       docs: (await documentosDe(env, '', r.id)).map((d) => ({ id: d.id, tipo: d.tipo, mime: d.mime, datos: d.datos, observaciones: d.observaciones, alertas: d.alertas })),
       autoOcupado: ['pendiente_docs', 'pendiente_aprobacion', 'vencida'].includes(r.estado) ? !(await asegurarAuto(env, r)).ok : false,
       faltan: r.estado === 'pendiente_docs' && r.wa_id ? (await revisarCompleta(env, r.wa_id, r.id, false)).falta : [],
+      pagos: (await env.DB.prepare(`SELECT id, monto, fecha, nota, medio, recargo FROM pagos WHERE reserva_id=?1 ORDER BY fecha`).bind(r.id).all()).results,
     })));
     const chats = (await env.DB.prepare(`SELECT * FROM chats ORDER BY ultimo DESC LIMIT 300`).all()).results;
     const avisos = (await env.DB.prepare(`SELECT texto, ts FROM mensajes WHERE wa_id='duena' AND ts >= ?1 ORDER BY id DESC LIMIT 20`).bind(fmtLocal(ahoraLocal() - DAY)).all()).results;
@@ -164,6 +165,8 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
   }
   if ((m = /^\/doc\/([\w-]+)$/.exec(p))) return servirDoc(env, m[1]);
 
+  if ((m = /^\/reservas\/([\w-]+)\/pagos$/.exec(p)) && req.method === 'POST') return json(await agregarPago(env, m[1], Number(body.monto), String(body.medio ?? ''), Number(body.recargo ?? 0), String(body.nota ?? '')));
+  if ((m = /^\/pagos\/([\w-]+)$/.exec(p)) && req.method === 'DELETE') return json(await quitarPago(env, m[1]));
   if ((m = /^\/reservas\/([\w-]+)\/pago$/.exec(p)) && req.method === 'POST') return json(await registrarPago(env, m[1], Number(body.monto), String(body.nota ?? '')));
   if ((m = /^\/reservas\/([\w-]+)\/(aprobar|rechazar|cancelar|texto|sena)$/.exec(p)) && req.method === 'POST') {
     const [, id, accion] = m;
@@ -291,7 +294,7 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
     const pagos = (await env.DB.prepare(`SELECT p.*, r.nombre, r.inicio FROM pagos p LEFT JOIN reservas r ON r.id=p.reserva_id
       WHERE substr(p.fecha,1,10) BETWEEN ?1 AND ?2 ORDER BY p.fecha`).bind(desde, hasta).all<{ monto: number }>()).results;
     const falta = rs.reduce((s, r) => s + Math.max(0, (r.total ?? 0) - (r.pagado ?? 0)), 0);
-    return json({ desde, hasta, totales: { ...tot, cobrado: pagos.reduce((s, x) => s + x.monto, 0), falta }, filas, pagos });
+    return json({ desde, hasta, totales: { ...tot, cobrado: pagos.reduce((s, x) => s + x.monto, 0), recargos: pagos.reduce((s, x) => s + (Number((x as { recargo?: number }).recargo) || 0), 0), falta }, filas, pagos });
   }
   if ((m = /^\/chats\/(\w+)\/numero$/.exec(p)) && req.method === 'POST') {
     // Muda el chat (mensajes, reservas, documentos y memoria del asistente) a otro número.

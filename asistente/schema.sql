@@ -19,7 +19,8 @@ CREATE INDEX IF NOT EXISTS reservas_wa ON reservas(wa_id);
 
 -- Cada cobro con su fecha, para que Cuentas muestre la plata que entró en cada período.
 CREATE TABLE IF NOT EXISTS pagos (
-  id TEXT PRIMARY KEY, reserva_id TEXT NOT NULL, monto INTEGER NOT NULL, fecha TEXT NOT NULL, nota TEXT DEFAULT ''
+  id TEXT PRIMARY KEY, reserva_id TEXT NOT NULL, monto INTEGER NOT NULL, fecha TEXT NOT NULL, nota TEXT DEFAULT '',
+  medio TEXT DEFAULT '', recargo INTEGER DEFAULT 0   -- monto = lo que cuenta para la reserva; recargo = lo cobrado de más (comisión de Mercado Pago)
 );
 CREATE INDEX IF NOT EXISTS pagos_fecha ON pagos(fecha);
 
