@@ -3,7 +3,8 @@ export const PANEL_HTML = /* html */ `<!DOCTYPE html>
 <html lang="es"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="format-detection" content="telephone=no,date=no,address=no,email=no"><meta name="apple-mobile-web-app-title" content="Don Andrés">
-<title>Don Andrés Rent a Car</title><link rel="icon" href="logo.png"><link rel="apple-touch-icon" href="logo.png">
+<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#ffffff"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>Don Andrés Rent a Car</title><link rel="icon" href="logo.png"><link rel="apple-touch-icon" href="logo.png"><link rel="manifest" href="manifest.webmanifest">
 <style>
 :root{--bg:#f4f4f2;--line:#e2e2de;--muted:#6b6b6b;--ok:#1f8a4c;--okbg:#e6f4ec;--warn:#b26a00;--warnbg:#fff3df;--bad:#c0392b;--badbg:#fdecea}
 *{box-sizing:border-box}html,body{overflow-x:clip}body{margin:0;background:var(--bg);font:16px/1.4 -apple-system,system-ui,sans-serif;color:#111;padding-bottom:calc(70px + env(safe-area-inset-bottom))}
@@ -57,6 +58,19 @@ h2.sec .tg{display:inline-flex;align-items:center;justify-content:center;width:2
 .barc{height:8px;border-radius:4px;background:#f0f0ec;margin:3px 0 9px;overflow:hidden}.barc i{display:block;height:100%;background:#111;border-radius:4px}
 .per{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px}.per button{padding:9px 6px;font-size:14px;white-space:nowrap}.per button.on{background:#111;color:#fff}
 .tiraeje{display:flex;justify-content:space-between;font-size:11px;color:#999}.ley{font-size:12px;color:#888}.ley b{display:inline-block;width:10px;height:10px;border-radius:3px;vertical-align:-1px;margin:0 3px 0 8px}
+body.nolog nav{display:none}.salir{display:none}
+@media (min-width:1000px){
+ body{padding:0 0 0 190px}
+ header{padding-left:20px;padding-right:20px}
+ nav{top:0;bottom:0;right:auto;width:190px;flex-direction:column;border-top:0;border-right:1px solid var(--line);padding:12px 10px;gap:2px;z-index:6}
+ nav::before{content:"";display:block;height:var(--hh,46px)}
+ nav button{flex:none;display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:10px;font-size:15px;text-align:left}
+ nav button .n{font-size:18px;display:inline}nav button.on{background:#f0f0ec}nav button:hover{background:#f6f6f3}
+ nav .salir{display:flex;margin-top:auto;color:var(--bad)}
+ main{max-width:1000px;padding:18px 24px}
+ #modal{align-items:center}#modal>.card{max-width:720px;border-radius:16px;max-height:88vh}
+ .docs{grid-template-columns:repeat(5,1fr)}
+}
 </style></head><body>
 <header><b style="display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:15px;min-width:0;overflow:hidden;flex:1"><img src="logo.png" alt="" width="22" height="22"><span id="neg">Don Andrés Rent a Car</span> <span id="tel" style="font-weight:400;color:#666;font-size:13px">098 098 098</span></b><span id="estado" class="badge"></span></header>
 <main id="main"><div class="card">Cargando…</div></main>
@@ -67,10 +81,12 @@ h2.sec .tg{display:inline-flex;align-items:center;justify-content:center;width:2
  <button data-v="cotizar"><span class="n">💲</span>Cotizar</button>
  <button data-v="cuentas"><span class="n">📊</span>Cuentas</button>
  <button data-v="ajustes"><span class="n">⚙️</span>Ajustes</button>
+ <button class="salir" onclick="salir()"><span class="n">🚪</span>Salir</button>
 </nav>
 <script>
 const B="";const $=s=>document.querySelector(s);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>(n<0?'-':'')+'$'+Math.abs(Math.round(n||0)).toLocaleString('es-UY').replace(/,/g,'.');
+const pj=(s,o)=>{if(!s)return o;try{return JSON.parse(s)??o}catch(e){return o}};
 const DIAS=['dom','lun','mar','mié','jue','vie','sáb'];
 const f=s=>{if(!s)return'';const d=new Date(s.slice(0,16)+':00Z');return DIAS[d.getUTCDay()]+' '+d.getUTCDate()+'/'+(d.getUTCMonth()+1)+' '+s.slice(11,16)};
 let K=new URLSearchParams(location.search).get('k')||localStorage.getItem('k');
@@ -90,9 +106,11 @@ const ms=s=>new Date(String(s).slice(0,16)+':00Z').getTime();
 function nomDia(d){const h=D.ahora.slice(0,10);if(d===h)return 'Hoy';if(ms(d+'T00:00')-ms(h+'T00:00')===864e5)return 'Mañana';const x=new Date(d+'T00:00:00Z');return DIAS[x.getUTCDay()]+' '+x.getUTCDate()+'/'+(x.getUTCMonth()+1)}
 function ocultos(n){return n?'<div class="muted">'+n+' más antiguos ocultos por el filtro de días.</div>':''}
 async function api(p,o={}){const r=await fetch(B+'/api'+p,{...o,headers:{authorization:'Bearer '+K,'content-type':'application/json'},body:o.body?JSON.stringify(o.body):undefined});
- const j=await r.json().catch(()=>({}));if(r.status===401){pedirClave();throw new Error('clave')}if(!r.ok&&j.error)alert(j.error);return j}
-function pedirClave(){$('#main').innerHTML='<div class="card"><h3>Ingresá la clave del panel</h3><input id="k" type="password"><div class="row"><button class="btn" onclick="K=document.getElementById(\\'k\\').value;localStorage.setItem(\\'k\\',K);cargar()">Entrar</button></div></div>'}
-async function cargar(){if(!K)return pedirClave();D=await api('/resumen');$('#tel').textContent=D.ajustes.telefono||'';if(D.ajustes.negocio){$('#neg').textContent=D.ajustes.negocio;document.title=D.ajustes.negocio}$('#estado').textContent=D.copiloto?'Copiloto':(D.ajustes.botActivo?'Asistente activo':'Asistente apagado');$('#estado').className='badge '+(D.copiloto||D.ajustes.botActivo?'ok':'bad');ver(V)}
+ const j=await r.json().catch(()=>({}));if(r.status===401||r.status===429){if(r.status===401){localStorage.removeItem('k');K=null}pedirClave(r.status===429?j.error:(o.body||p!=='/resumen'?'':'La clave no es correcta.'));throw new Error('clave')}if(!r.ok&&j.error)alert(j.error);return j}
+function pedirClave(msg){document.body.classList.add('nolog');$('#estado').textContent='';$('#estado').className='badge';$('#main').innerHTML='<form class="card" onsubmit="entrar(event)"><h3>Ingresá la clave del panel</h3>'+(msg?'<div class="alerta">'+esc(msg)+'</div>':'')+'<input type="text" name="username" value="Don Andrés" autocomplete="username" hidden><input id="k" name="password" type="password" autocomplete="current-password" autofocus required><div class="row"><button class="btn" type="submit">Entrar</button></div></form>'}
+function entrar(e){e.preventDefault();K=document.getElementById('k').value.trim();if(!K)return;localStorage.setItem('k',K);cargar()}
+function salir(){if(!confirm('¿Salir del panel en este dispositivo? Para volver a entrar vas a necesitar la clave.'))return;localStorage.removeItem('k');K=null;D=null;pedirClave()}
+async function cargar(){if(!K)return pedirClave();D=await api('/resumen');document.body.classList.remove('nolog');$('#tel').textContent=D.ajustes.telefono||'';if(D.ajustes.negocio){$('#neg').textContent=D.ajustes.negocio;document.title=D.ajustes.negocio}$('#estado').textContent=D.copiloto?'Copiloto':(D.ajustes.botActivo?'Asistente activo':'Asistente apagado');$('#estado').className='badge '+(D.copiloto||D.ajustes.botActivo?'ok':'bad');ver(V)}
 const HI={auto:'El auto exacto. Los números del final son los de la matrícula. Si está ocupado en esas fechas no te deja guardar.',
  desde:'Día y hora en que le llevamos el auto al cliente. Solo de lunes a viernes.',
  hasta:'Día y hora en que retiramos el auto. Lo normal es a las 8:00 (como mucho a las 9:00). Solo de lunes a viernes.',
@@ -124,9 +142,9 @@ function adicHTML(p){const A=window._adic||[],v=(i,k)=>esc(A[i][k]||''),inp=(i,k
  return A.map((a,i)=>'<div class="card" style="margin:8px 0;padding:10px"><b>👥 Conductor adicional '+(i+1)+'</b>'+L('Nombre completo')+inp(i,'nombre','','Juan Pérez')+'<div class="row" style="margin:0;gap:8px"><div style="flex:1">'+L('Cédula')+inp(i,'cedula','','1.234.567-8')+'</div><div style="flex:1">'+L('Nacimiento')+inp(i,'fecha_nacimiento','date')+'</div></div><div class="row" style="margin:0;gap:8px"><div style="flex:2">'+L('Libreta: depto. o país')+inp(i,'departamento')+'</div><div style="flex:1">'+L('Categoría')+inp(i,'categoria')+'</div></div>'+L('Vence libreta')+inp(i,'vencimiento','date')+'<div class="row"><button class="btn s r" onclick="window._adic.splice('+i+',1);$(\\'#'+p+'adic\\').innerHTML=adicHTML(\\''+p+'\\')">Quitar</button></div></div>').join('')+
  '<div class="row"><button class="btn s" onclick="(window._adic=window._adic||[]).push({});$(\\'#'+p+'adic\\').innerHTML=adicHTML(\\''+p+'\\')">➕ Conductor adicional</button></div>'}
 function libData(p){const g=i=>document.getElementById(p+i).value.trim();return {adicionales:(window._adic||[]).filter(a=>a.nombre||a.cedula),cedula:g('ced'),fecha_nacimiento:g('nac'),departamento:g('dep'),categoria:g('cat'),vencimiento:g('ven')}}
-function libreta(r){const d={};(r.docs||[]).forEach(x=>{if(x.tipo&&x.tipo.startsWith('libreta')&&x.datos)Object.assign(d,JSON.parse(x.datos))});Object.entries(libMan(r)).forEach(([k,v])=>{if(v)d[k]=v});
+function libreta(r){const d={};(r.docs||[]).forEach(x=>{if(x.tipo&&x.tipo.startsWith('libreta')&&x.datos)Object.assign(d,pj(x.datos,{}))});Object.entries(libMan(r)).forEach(([k,v])=>{if(v)d[k]=v});
  const k=Object.keys(CAMPO).filter(c=>d[c]);const ad=(libMan(r).adicionales||[]).map(a=>'<div class="muted">👥 Adicional: <b>'+esc(a.nombre||'')+'</b>'+['cedula','fecha_nacimiento','categoria','vencimiento'].filter(c=>a[c]).map(c=>' · '+CAMPO[c]+': <b>'+esc(a[c])+'</b>').join('')+'</div>').join('');return (k.length?'<div class="muted">🪪 '+k.map(c=>CAMPO[c]+': <b>'+esc(d[c])+'</b>').join(' · ')+'</div>':'')+ad}
-function alertas(r){const a=(r.docs||[]).flatMap(d=>d.alertas?JSON.parse(d.alertas):[]);return a.length?'<div class="alerta">⚠️ <b>Revisá los documentos:</b> '+a.map(esc).join(' · ')+'</div>':''}
+function alertas(r){const a=(r.docs||[]).flatMap(d=>{const a=pj(d.alertas,[]);return Array.isArray(a)?a:[]});return a.length?'<div class="alerta">⚠️ <b>Revisá los documentos:</b> '+a.map(esc).join(' · ')+'</div>':''}
 function modal(h){cerrar();const m=document.createElement('div');m.id='modal';m.innerHTML='<div class="card">'+h+'<div class="row"><button class="btn s" onclick="cerrar()">Cerrar</button></div></div>';let ab=null,ed=false;m.oninput=()=>{ed=true};m.onmousedown=e=>{ab=e.target};m.onclick=e=>{if(e.target===m&&ab===m&&!ed)cerrar()};document.body.appendChild(m)}
 function cerrar(){const e=window._env,t=document.getElementById('envtx');if(e&&t&&!e.ok&&e.w&&t.value.trim()&&t.value!==e.orig){window._env=null;if(confirm('Cambiaste el texto. ¿Lo guardo como lo que le mandaste al cliente?'))anotarEnviado(e.w,t.value).then(()=>{if(V==='atender'&&chatAbierto)abrirChat(chatAbierto)})}window._env=null;document.getElementById('modal')?.remove()}
 function mostrarEnvio(titulo,texto,wa,w){const ww=w||chatAbierto||'';modal('<h3>'+esc(titulo)+'</h3><textarea id="envtx" rows="10">'+esc(texto)+'</textarea><div class="muted" style="font-size:13px">✏️ Hacé los cambios acá, antes de enviar: lo que cambies después en WhatsApp no queda guardado en el chat.</div><div class="row">'+
@@ -162,7 +180,7 @@ function tarjeta(r,acciones){const [c,t]=EST[r.estado]||['',r.estado];
  telefonos(r)+
  (r.ubicacion?'<div class="muted">📍 '+(/^https?:/.test(r.ubicacion)?'<a target="_blank" href="'+esc(r.ubicacion)+'">ubicación</a>':'<a target="_blank" href="https://maps.google.com/?q='+encodeURIComponent(r.ubicacion)+'">'+esc(r.ubicacion)+'</a>')+'</div>':'')+libreta(r)+
  pago(r)+'<div style="margin-top:6px"><span class="badge '+c+'">'+t+'</span>'+(r.faltan?.length?' <span class="muted">Falta: '+r.faltan.map(esc).join('; ')+'</span>':'')+'</div>'+
- (r.docs?.length?'<div class="docs">'+r.docs.map(d=>{const dt=d.datos?JSON.parse(d.datos):{};return '<a href="'+B+'/api/doc/'+d.id+'?k='+K+'" target="_blank">'+(d.mime.startsWith('image/')?'<img src="'+B+'/api/doc/'+d.id+'?k='+K+'">':'<div class="card">📄 PDF</div>')+'<span>'+(d.alertas?'⚠️ ':'')+(TIPO[d.tipo]||'No válido')+(dt.vencimiento?' · vence '+esc(dt.vencimiento):'')+'</span></a>'}).join('')+'</div>':'')+
+ (r.docs?.length?'<div class="docs">'+r.docs.map(d=>{const dt=pj(d.datos,{});return '<a href="'+B+d.u+'" target="_blank" rel="noopener">'+((d.mime||'').startsWith('image/')?'<img loading="lazy" src="'+B+d.u+'">':'<div class="card">📄 PDF</div>')+'<span>'+(d.alertas?'⚠️ ':'')+(TIPO[d.tipo]||'No válido')+(dt.vencimiento?' · vence '+esc(dt.vencimiento):'')+'</span></a>'}).join('')+'</div>':'')+
  (r.autoOcupado?'<div class="alerta">🚫 El auto de esta reserva ya no está libre en esas fechas (se reservó para otro cliente).</div>':'')+alertas(r)+(r.docs?.some(d=>d.observaciones)?'<div class="muted">⚠️ '+r.docs.filter(d=>d.observaciones).map(d=>esc(d.observaciones)).join(' · ')+'</div>':'')+
  (acciones?'<div class="row">'+acciones+'</div>':'')+'</div>'}
 function ver(v){V=v;window._enChat=false;window._sucio=false;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));({atender,aprobar,reservas,chats,cotizar,cuentas,ajustes})[v]();scrollTo(0,0)}
@@ -191,7 +209,7 @@ const ACT=['confirmada','pendiente_sena','pendiente_aprobacion','pendiente_docs'
 function badgeR(r){const [c,t]=EST[r.estado]||['',r.estado];return '<span class="badge '+c+'">'+t+'</span>'}
 function pagoCorto(r){const p=r.pagado||0;return p?(p>=r.total?' · pagado ✓':' · pagó '+money(p)):''}
 function filaR(r){return '<div class="fila" onclick="verReserva(\\''+r.id+'\\')"><span style="flex:1;min-width:0"><b>'+esc(r.nombre||r.wa_id)+'</b> '+badgeR(r)+'<br><span class="muted">'+esc(auto(r.auto_id))+' · '+f(r.inicio)+' → '+f(r.fin)+pagoCorto(r)+'</span></span><b>'+money(r.total)+'</b></div>'}
-function agenda(act){const hoy=D.ahora.slice(0,10),lim=ms(hoy+'T00:00')+15*864e5,ev=[];
+function agenda(act){const hoy=D.ahora.slice(0,10),lim=ms(hoy+'T00:00')+14*864e5,ev=[];
  act.forEach(r=>{if(r.inicio.slice(0,10)>=hoy&&ms(r.inicio)<lim)ev.push({t:r.inicio,tipo:'Entrega',c:'e',r});if(r.fin.slice(0,10)>=hoy&&ms(r.fin)<lim)ev.push({t:r.fin,tipo:'Devolución',c:'d',r})});
  ev.sort((a,b)=>a.t.localeCompare(b.t));if(!ev.length)return '<div class="muted">Nada en los próximos 14 días.</div>';
  let dia='',h='';ev.forEach(e=>{const d=e.t.slice(0,10);if(d!==dia){dia=d;h+='<div class="dia">'+nomDia(d)+'</div>'}
@@ -367,7 +385,8 @@ function ajustes(){const a=D.ajustes;$('#main').innerHTML=(D.copiloto?'':'<div c
  L('Texto de la reserva','Campos: {fechas} {nombre} {telefono} {modelo} {total} {direccion} {barrio} {documento} {categoria} {vencimiento} {departamento} {libreta} {nacimiento} {desde} {hasta} {dias} {sena} {resto} {horasSena}. Una línea con todos sus campos vacíos no se manda.')+'<textarea id="a8" rows="10">'+esc(a.plantillaReserva)+'</textarea>'+
  '<div class="row"><button class="btn" onclick="guardarForm()">Guardar</button></div></div>',false)+
  sec('aj4','Avanzado','<div class="card"><div class="muted">Fechas especiales, barrios con recargo, modelos (JSON). Tocá solo si sabés lo que hacés.</div><textarea id="aj" rows="12" style="font-family:monospace;font-size:12px">'+esc(JSON.stringify({especiales:a.especiales,recargoLejos:a.recargoLejos,barriosNoLlegamos:a.barriosNoLlegamos,modelos:a.modelos,pausaHorasSiIntervengo:a.pausaHorasSiIntervengo,toleranciaHoras:a.toleranciaHoras},null,1))+'</textarea>'+
- '<div class="row"><button class="btn s" onclick="guardarJson()">Guardar avanzado</button></div></div>',false)}
+ '<div class="row"><button class="btn s" onclick="guardarJson()">Guardar avanzado</button></div></div>',false)+
+ '<div class="card"><h3>Este dispositivo</h3><div class="muted">Cierra el panel acá. Los datos no se borran.</div><div class="row"><button class="btn r" onclick="salir()">🚪 Salir del panel</button></div></div>'}
 const iso=d=>d.toISOString().slice(0,10);
 function periodo(t){localStorage.setItem('per',t);document.querySelectorAll('.per button').forEach(b=>b.classList.toggle('on',b.dataset.p===t));const h=new Date(D.ahora.slice(0,10)+'T00:00:00Z'),y=h.getUTCFullYear(),m=h.getUTCMonth();let a,b;
  if(t==='semana'){const dw=(h.getUTCDay()+6)%7;a=new Date(h-dw*864e5);b=new Date(+a+6*864e5)}
@@ -403,7 +422,7 @@ function guardarSena(){const n=i=>Number(document.getElementById(i).value);
  guardar({horaDevolucion:$('#b9').value||'08:00',horaDevolucionMax:$('#b10').value||'09:00',sena:n('b1'),extraJovenPorDia:n('b2'),edadSinExtra:n('b3'),antiguedadSinExtra:n('b8'),horasParaSena:n('b4'),barriosCerca:$('#b5').value.split(',').map(x=>x.trim()).filter(Boolean),minDiasFiestas:n('b6'),nombreHumano:$('#b7').value.trim()||'Andrés',telefono:$('#b11').value.trim()})}
 function guardarJson(){try{guardar(JSON.parse($('#aj').value))}catch(e){alert('JSON inválido: '+e.message)}}
 const altoHead=()=>{const h=document.querySelector('header');if(h)document.documentElement.style.setProperty('--hh',h.offsetHeight+'px')};altoHead();addEventListener('resize',altoHead);
-document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{V=b.dataset.v;window._enChat=false;cargar()});
+document.querySelectorAll('nav button[data-v]').forEach(b=>b.onclick=()=>{V=b.dataset.v;window._enChat=false;cargar()});
 document.addEventListener('input',e=>{if(e.target.closest&&e.target.closest('#main'))window._sucio=true});
 const refrescar=async()=>{if(window._sucio||window._enChat||!['aprobar','reservas','atender'].includes(V))return;
  // Lo escrito en los campos y la posición de la pantalla se conservan al refrescar.
