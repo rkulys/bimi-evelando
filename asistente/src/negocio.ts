@@ -308,7 +308,7 @@ export async function registrarPago(env: Env, id: string, monto: number, nota: s
   return { ok: true };
 }
 
-export async function senaRecibida(env: Env, id: string): Promise<{ ok: boolean; error?: string; texto?: string; wa?: string | null }> {
+export async function senaRecibida(env: Env, id: string, sinSena = false): Promise<{ ok: boolean; error?: string; texto?: string; wa?: string | null }> {
   const r = await reserva(env, id);
   if (!r) return { ok: false, error: 'No existe' };
   if (r.estado !== 'pendiente_sena' && r.estado !== 'vencida') return { ok: false, error: `La reserva está en estado ${r.estado}.` };
@@ -319,6 +319,8 @@ export async function senaRecibida(env: Env, id: string): Promise<{ ok: boolean;
     r.auto_id = a.autoId;
   }
   const aj = await leerAjustes(env);
+  // «Confirmar sin seña»: Andrés la confirma igual (ej. cliente de confianza); no se anota ningún pago.
+  if (sinSena) { await actualizarReserva(env, id, { auto_id: r.auto_id, estado: 'confirmada', vence: null }); return { ok: true }; }
   await actualizarReserva(env, id, { auto_id: r.auto_id, estado: 'confirmada', vence: null, pagado: Math.max(r.pagado ?? 0, r.sena ?? aj.sena), pago_nota: r.pago_nota || 'Seña' });
   const texto = `¡Recibimos la seña! 🙌 Tu reserva quedó *confirmada*: ${humano(parseLocal(r.inicio)!)} en ${[r.direccion, r.barrio].filter(Boolean).join(', ')}. Te avisamos 15 minutos antes de llegar.`;
   if (enCopiloto(env) || !r.wa_id) return { ok: true, texto, wa: linkWa(r.wa_id, texto) };

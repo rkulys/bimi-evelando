@@ -171,7 +171,7 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
   if ((m = /^\/reservas\/([\w-]+)\/(aprobar|rechazar|cancelar|texto|sena)$/.exec(p)) && req.method === 'POST') {
     const [, id, accion] = m;
     if (accion === 'aprobar') return json(await aprobar(env, id, url.searchParams.get('igual') === '1'));
-    if (accion === 'sena') return json(await senaRecibida(env, id));
+    if (accion === 'sena') return json(await senaRecibida(env, id, url.searchParams.get('sin') === '1'));
     const r = await reserva(env, id);
     if (!r) return json({ error: 'No existe' }, 404);
     if (accion === 'texto') return json({ texto: `${await textoReserva(env, r)}\n\n📅 Agregá la entrega y la devolución a tu calendario: ${await linkIcs(env, r.id)}` });

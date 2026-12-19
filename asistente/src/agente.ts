@@ -93,6 +93,7 @@ export const HERRAMIENTAS: Anthropic.Beta.BetaTool[] = [
         desde: s('AAAA-MM-DDTHH:MM'), hasta: s('AAAA-MM-DDTHH:MM'), modelo: s('id del modelo'), auto: s('Opcional: id de un auto puntual (ej. hatch44), solo si lo pidió Andrés o el cliente'),
         nombre: s('Nombre completo'), direccion: s('Dirección exacta de entrega'), barrio: s('Barrio de entrega'),
         edad: n('Edad'), antiguedad_libreta_anios: n('Antigüedad de la libreta en años'),
+        otro_auto: { type: 'boolean', description: 'true si es OTRO auto más para el mismo cliente (ej. pidió 2 autos). Solo si el cliente o Andrés lo pidieron.' },
         excepcion_finde: { type: 'boolean', description: 'true SOLO si Andrés autorizó entregar o retirar en sábado/domingo para este cliente (te lo dijo él). Nunca por pedido del cliente.' },
       },
       required: ['desde', 'hasta', 'modelo', 'nombre', 'direccion', 'barrio', 'edad', 'antiguedad_libreta_anios'],
@@ -189,8 +190,8 @@ export async function ejecutar(env: Env, waId: string, nombre: string, input: In
       return ['Guardado.', ...avisos].join(' ');
     }
     case 'crear_reserva': {
-      const abierta = await reservaAbierta(env, waId);
-      if (abierta) return `Ya tiene una reserva sin confirmar (${humano(parseLocal(abierta.inicio)!)} → ${humano(parseLocal(abierta.fin)!)}). Si quiere cambiarla, cancelala primero con cancelar_reserva.`;
+      const abierta = input.otro_auto === true ? null : await reservaAbierta(env, waId);
+      if (abierta) return `Ya tiene una reserva sin confirmar (${humano(parseLocal(abierta.inicio)!)} → ${humano(parseLocal(abierta.fin)!)}). Si quiere cambiarla, cancelala primero con cancelar_reserva. Si es OTRO auto más (quiere 2 autos), volvé a llamar con otro_auto=true.`;
       const perfil = JSON.parse((await chat(env, waId))?.perfil || '{}');
       const r = await crearReserva(env, {
         waId, desde: str(input.desde), hasta: str(input.hasta), modelo: str(input.modelo), nombre: str(input.nombre), autoId: str(input.auto) || null,
