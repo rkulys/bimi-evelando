@@ -47,7 +47,7 @@ describe('precios (reglas de Andrés)', () => {
     expect(problemaDias(aj, parseLocal('2026-12-19T12:00')!, parseLocal('2026-12-22T12:00')!)).toContain('la entrega');
     expect(problemaDias(aj, parseLocal('2026-12-18T12:00')!, parseLocal('2026-12-21T08:00')!)).toBeNull();
   });
-  it('fecha legible', () => { expect(humano(parseLocal('2026-12-21T08:00')!)).toBe('lunes 21/12/26 8:00'); });
+  it('fecha legible', () => { expect(humano(parseLocal('2026-12-21T08:00')!)).toBe('lunes 21/12/26 8hr'); });
   it('fecha inválida', () => { expect(parseLocal('2026-02-31T10:00')).toBeNull(); });
 });
 

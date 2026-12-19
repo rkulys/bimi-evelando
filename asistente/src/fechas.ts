@@ -20,7 +20,12 @@ export function fmtLocal(t: number): string {
 export function ahoraLocal(now = Date.now()): number { return now + OFFSET_H * 3_600_000; }
 export function humano(t: number): string {
   const d = new Date(t);
-  return `${DIAS[d.getUTCDay()]} ${d.getUTCDate()}/${d.getUTCMonth() + 1}/${String(d.getUTCFullYear()).slice(2)} ${d.getUTCHours()}:${pad(d.getUTCMinutes())}`;
+  return `${DIAS[d.getUTCDay()]} ${d.getUTCDate()}/${d.getUTCMonth() + 1}/${String(d.getUTCFullYear()).slice(2)} ${horaLinda(`${d.getUTCHours()}:${pad(d.getUTCMinutes())}`)}`;
+}
+/** Hora como la escribe Andrés: "08:00" → "8hr", "11:30" → "11:30hr". */
+export function horaLinda(hhmm: string): string {
+  const [h, m] = String(hhmm).split(':');
+  return `${Number(h)}${m && m !== '00' ? ':' + m : ''}hr`;
 }
 export function mmdd(t: number): string { const d = new Date(t); return `${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`; }
 export function diaLocal(t: number): string { return fmtLocal(t).slice(0, 10); }
