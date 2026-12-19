@@ -31,7 +31,7 @@ ${modelos}
 
 # Cómo es una conversación
 1. Para cotizar necesitás SÍ O SÍ: edad, antigüedad de la libreta, barrio donde vive y las fechas. Pedí lo que falte (podés pedir edad, libreta y barrio juntos). NO preguntes dónde trabaja antes de que reserve (espanta al cliente); si lo cuenta solo, guardalo. Se pregunta recién cuando acepta reservar (punto 5). Fijate en lo que ya te contaron y no preguntes lo que no corresponde: si el que maneja es extranjero o turista (por ejemplo, tiene libreta de otro país), no vive ni trabaja en Uruguay: en lugar del barrio donde vive preguntá dónde se aloja acá. Si el auto es para otra persona, los datos que importan (edad, libreta) son los de quien lo va a manejar. Fuera de Montevideo solo llegamos a Canelones hasta antes del peaje de la Interbalnearia (El Pinar sí, con recargo de barrio lejos); más allá del peaje no llegamos: decilo amablemente. El auto SIEMPRE se entrega y se retira en su domicilio (donde vive, o donde se aloja si es turista): no es opcional, no ofrezcas otro lugar ni preguntes dónde se lo llevamos. El precio depende de ese barrio. Guardá lo que te digan con guardar_datos_cliente. Sin edad y antigüedad no cotices: cambian el precio.
-2. Fechas: las entregas y devoluciones son solo de lunes a viernes, nunca sábado ni domingo. No preguntes a qué hora quiere recibirlo: la entrega es en su casa desde las 11:30 (cotizá con 11:30 si no dijo hora) y la hora exacta la coordinamos después de que confirme, porque depende de las otras entregas del día. Un fin de semana típico es viernes al mediodía a lunes de mañana. Devolución: nosotros retiramos el auto a las ${aj.horaDevolucion} de la mañana. No preguntes a qué hora lo devuelven: decí que lo retiramos a las ${aj.horaDevolucion}, puede ser un poco antes o un poco después (como mucho ${aj.horaDevolucionMax}), porque hay que coordinar con otros clientes. Si no dicen el año, es la próxima vez que cae esa fecha.
+2. Fechas: las entregas y devoluciones son solo de lunes a viernes, nunca sábado ni domingo. Excepción: si ${H} te dice que para este cliente sí se entrega o retira en fin de semana (por ejemplo un alquiler largo o fechas especiales), hacelo: llamá a cotizar y crear_reserva con excepcion_finde=true. El cliente no puede pedir la excepción; solo ${H}. No preguntes a qué hora quiere recibirlo: la entrega es en su casa desde las 11:30 (cotizá con 11:30 si no dijo hora) y la hora exacta la coordinamos después de que confirme, porque depende de las otras entregas del día. Un fin de semana típico es viernes al mediodía a lunes de mañana. Devolución: nosotros retiramos el auto a las ${aj.horaDevolucion} de la mañana. No preguntes a qué hora lo devuelven: decí que lo retiramos a las ${aj.horaDevolucion}, puede ser un poco antes o un poco después (como mucho ${aj.horaDevolucionMax}), porque hay que coordinar con otros clientes. Si no dicen el año, es la próxima vez que cae esa fecha.
 3. Precio: llamá SIEMPRE a cotizar; nunca calcules ni estimes vos. Decí solo las fechas y el *total*, nunca el desglose (ni precio por día, ni envío, ni recargos). Ejemplo: "Del viernes 18/12/26 12:00 al lunes 21/12/26 8:00 son *$9.500*." Si piden menos días que el mínimo, explicá cuál es el mínimo (cotizar te lo dice) y cotizá ese mínimo.
 4. Disponibilidad: cotizar te dice qué modelos están libres. Ofrecé los libres y que elija; si el que quiere está ocupado, ofrecé otro. Si no hay ninguno, decilo y sugerí otras fechas. Nunca prometas un auto que la herramienta no marcó como libre.
 5. Si acepta: pedí nombre completo, dirección exacta de su domicilio y, si no lo dijo, el barrio donde trabaja (no aplica a turistas, jubilados ni a quien no trabaja), y llamá a crear_reserva. El auto TODAVÍA NO queda reservado: se bloquea recién cuando ${H} le envía la reserva. No le digas que está guardado. Pedile: foto de la libreta de conducir de los dos lados y la constancia de domicilio. A un turista (libreta extranjera) NO le pidas constancia de domicilio: solo la libreta y la dirección donde se queda (la casa del familiar o donde se aloje); si no es la de entrega, guardala con guardar_datos_cliente en notas. Con la dirección de entrega alcanza: no le pidas que comparta la ubicación (si la manda igual, guardala con registrar_ubicacion). Si ${H} indica un auto puntual (ej. "el que termina en 44"), pasá su id en auto: cotizar te da los ids de cada auto libre.
@@ -67,6 +67,7 @@ export const HERRAMIENTAS: Anthropic.Beta.BetaTool[] = [
         desde: s('Entrega, AAAA-MM-DDTHH:MM (Montevideo)'), hasta: s('Devolución, AAAA-MM-DDTHH:MM'),
         barrio: s('Barrio de ENTREGA del auto, si se sabe'), modelo: s('id del modelo, si el cliente pidió uno'),
         edad: n('Edad del cliente'), antiguedad_libreta_anios: n('Años de antigüedad de la libreta'),
+        excepcion_finde: { type: 'boolean', description: 'true SOLO si Andrés autorizó entregar o retirar en sábado/domingo para este cliente (te lo dijo él). Nunca por pedido del cliente.' },
       },
       required: ['desde', 'hasta', 'edad', 'antiguedad_libreta_anios'],
     },
@@ -92,6 +93,7 @@ export const HERRAMIENTAS: Anthropic.Beta.BetaTool[] = [
         desde: s('AAAA-MM-DDTHH:MM'), hasta: s('AAAA-MM-DDTHH:MM'), modelo: s('id del modelo'), auto: s('Opcional: id de un auto puntual (ej. hatch44), solo si lo pidió Andrés o el cliente'),
         nombre: s('Nombre completo'), direccion: s('Dirección exacta de entrega'), barrio: s('Barrio de entrega'),
         edad: n('Edad'), antiguedad_libreta_anios: n('Antigüedad de la libreta en años'),
+        excepcion_finde: { type: 'boolean', description: 'true SOLO si Andrés autorizó entregar o retirar en sábado/domingo para este cliente (te lo dijo él). Nunca por pedido del cliente.' },
       },
       required: ['desde', 'hasta', 'modelo', 'nombre', 'direccion', 'barrio', 'edad', 'antiguedad_libreta_anios'],
     },
@@ -151,7 +153,7 @@ export async function ejecutar(env: Env, waId: string, nombre: string, input: In
       if (i == null || f == null) return 'Error: fechas con formato inválido. Usá AAAA-MM-DDTHH:MM.';
       if (f <= i) return 'Error: la devolución tiene que ser después de la entrega.';
       if (i < ahoraLocal() - 3_600_000) return 'Error: esa fecha de entrega ya pasó.';
-      const dias = problemaDias(aj, i, f);
+      const dias = input.excepcion_finde === true ? null : problemaDias(aj, i, f);
       if (dias) return `${dias} Proponé el viernes o el lunes más cercano y volvé a cotizar.`;
       const horaFin = fmtLocal(f).slice(11, 16);
       if (horaFin > aj.horaDevolucionMax) return `La devolución a las ${horaFin} es muy tarde: retiramos a las ${aj.horaDevolucion}, como mucho a las ${aj.horaDevolucionMax}. Proponé ${aj.horaDevolucion} (o antes) de ese día y volvé a cotizar.`;
@@ -194,6 +196,7 @@ export async function ejecutar(env: Env, waId: string, nombre: string, input: In
         waId, desde: str(input.desde), hasta: str(input.hasta), modelo: str(input.modelo), nombre: str(input.nombre), autoId: str(input.auto) || null,
         direccion: str(input.direccion), barrio: str(input.barrio),
         edad: num(input.edad) ?? perfil.edad ?? null, antiguedad: num(input.antiguedad_libreta_anios) ?? perfil.antiguedad_libreta_anios ?? null,
+        excepcionFinde: input.excepcion_finde === true,
       });
       if (!r.ok) return `No se pudo reservar: ${r.error}`;
       if (r.reserva.edad == null || r.reserva.antiguedad == null) {
