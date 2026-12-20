@@ -108,7 +108,7 @@ export default {
     if (p === '/icono-192.png') return png(LOGO_192);
     if (p === '/icono-512.png') return png(LOGO_512);
     if (p === '/manifest.webmanifest') return conSeg(new Response(JSON.stringify({
-      name: 'Don Andrés Rent a Car', short_name: 'Don Andrés', start_url: `${base}/panel`, scope: `${base}/`, display: 'standalone',
+      name: 'RENT098', short_name: 'RENT098', start_url: `${base}/panel`, scope: `${base}/`, display: 'standalone',
       background_color: '#f4f4f2', theme_color: '#ffffff', lang: 'es',
       icons: [{ src: `${base}/icono-192.png`, sizes: '192x192', type: 'image/png' }, { src: `${base}/icono-512.png`, sizes: '512x512', type: 'image/png' }],
     }), { headers: { 'content-type': 'application/manifest+json' } }));
