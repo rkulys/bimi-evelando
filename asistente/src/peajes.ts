@@ -51,7 +51,11 @@ async function llamar<T>(svc: string, params: unknown, sid?: string): Promise<T>
   if (sid) body.set('sid', sid);
   const r = await fetch(API, { method: 'POST', body });
   const j = (await r.json()) as T & { error?: number };
-  if (j && typeof j === 'object' && 'error' in j && j.error) throw new Error(`Wialon ${svc}: error ${j.error}`);
+  if (j && typeof j === 'object' && 'error' in j && j.error) {
+    if (j.error === 7) throw new Error('Wialon no deja leer el recorrido de este auto con el usuario conectado (acceso denegado).');
+    if (j.error === 1 || j.error === 4) throw new Error('La conexión con Wialon venció. Volvé a conectar el GPS en Ajustes.');
+    throw new Error(`Wialon ${svc}: error ${j.error}`);
+  }
   return j;
 }
 
@@ -71,13 +75,14 @@ export function kmRecorridos(puntos: Punto[]) {
   return Math.round(m / 100) / 10;
 }
 
-export async function wialonConectado(env: Env) { return !!(await cfg(env, 'wialon_token')); }
+export async function wialonConectado(env: Env) { return (await cfg(env, 'wialon_token')) ? (await cfg(env, 'wialon_usuario')) || 'conectado' : ''; }
 
 /** Comprueba el token y lo guarda. Devuelve el usuario de Wialon. */
 export async function guardarTokenWialon(env: Env, token: string) {
   const r = await llamar<{ eid: string; au: string }>('token/login', { token, fl: 1 });
   await llamar('core/logout', {}, r.eid).catch(() => {});
   await env.DB.prepare(`INSERT INTO config (clave, valor) VALUES ('wialon_token', ?1) ON CONFLICT(clave) DO UPDATE SET valor=excluded.valor`).bind(token).run();
+  await env.DB.prepare(`INSERT INTO config (clave, valor) VALUES ('wialon_usuario', ?1) ON CONFLICT(clave) DO UPDATE SET valor=excluded.valor`).bind(r.au ?? '').run();
   return r.au;
 }
 
