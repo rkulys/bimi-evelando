@@ -1,0 +1,123 @@
+// Peajes por los que pasó un auto durante el alquiler, sacados del GPS (Wialon).
+// La lista de peajes (nombre, ruta, km y ubicación) está en D1, config 'peajes', armada con la lista oficial
+// y la ubicación de cada cabina en OpenStreetMap. Wialon solo da el recorrido del auto.
+import type { Env } from './db';
+
+const API = 'https://hst-api.wialon.com/wialon/ajax.html';
+
+export interface Peaje { nombre: string; ruta: string; km: string; lat: number; lon: number; radio: number }
+export interface Punto { t: number; lat: number; lon: number; v?: number }
+export interface Pasada { peaje: string; t: number; gps: Punto & { v?: number } }
+
+/** Distancia en metros del punto P al segmento A-B (aproximación plana, sobra para unos km). */
+function distSegmento(p: { lat: number; lon: number }, a: { lat: number; lon: number }, b: { lat: number; lon: number }) {
+  const k = 111320, cos = Math.cos((p.lat * Math.PI) / 180);
+  const ax = (a.lon - p.lon) * k * cos, ay = (a.lat - p.lat) * k, bx = (b.lon - p.lon) * k * cos, by = (b.lat - p.lat) * k;
+  const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+  const u = l2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0;
+  return { d: Math.hypot(ax + u * dx, ay + u * dy), u, largo: Math.sqrt(l2) };
+}
+
+/**
+ * Detecta las pasadas por peajes en un recorrido. Cuenta un tramo entre dos posiciones seguidas
+ * que pasa por dentro del círculo del peaje (aunque el GPS no haya mandado un punto justo ahí).
+ * - Tramos de más de 8 km sin posiciones no cuentan (un salto del GPS no es una pasada).
+ * - El mismo peaje dentro de 20 minutos es una sola pasada.
+ * - Dos peajes distintos a menos de 3 minutos son la misma pasada (geocercas pegadas).
+ */
+export function detectarPasadas(puntos: Punto[], peajes: Peaje[]): Pasada[] {
+  const pts = [...puntos].sort((a, b) => a.t - b.t);
+  const crudas: Pasada[] = [];
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i], b = pts[i + 1] ?? a;
+    for (const pj of peajes) {
+      const s = distSegmento(pj, a, b);
+      if (s.largo > 8000 || s.d > pj.radio + 30) continue;
+      crudas.push({ peaje: pj.nombre, t: Math.round(a.t + s.u * (b.t - a.t)), gps: s.u < 0.5 ? a : b });
+    }
+  }
+  crudas.sort((a, b) => a.t - b.t);
+  const out: Pasada[] = [];
+  for (const c of crudas) {
+    const ult = out[out.length - 1];
+    if (ult && ((ult.peaje === c.peaje && c.t - ult.t < 20 * 60) || (ult.peaje !== c.peaje && c.t - ult.t < 3 * 60))) continue;
+    out.push(c);
+  }
+  return out;
+}
+
+async function llamar<T>(svc: string, params: unknown, sid?: string): Promise<T> {
+  const body = new URLSearchParams({ svc, params: JSON.stringify(params) });
+  if (sid) body.set('sid', sid);
+  const r = await fetch(API, { method: 'POST', body });
+  const j = (await r.json()) as T & { error?: number };
+  if (j && typeof j === 'object' && 'error' in j && j.error) throw new Error(`Wialon ${svc}: error ${j.error}`);
+  return j;
+}
+
+async function cfg(env: Env, clave: string) {
+  return (await env.DB.prepare(`SELECT valor FROM config WHERE clave=?1`).bind(clave).first<{ valor: string }>())?.valor ?? '';
+}
+
+/** Km recorridos según las posiciones del GPS. No suma el "temblor" del GPS con el auto quieto. */
+export function kmRecorridos(puntos: Punto[]) {
+  const pts = [...puntos].sort((a, b) => a.t - b.t);
+  let m = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i], cos = Math.cos((a.lat * Math.PI) / 180);
+    const d = Math.hypot((b.lon - a.lon) * 111320 * cos, (b.lat - a.lat) * 111320);
+    if ((b.v ?? 0) > 3 || (a.v ?? 0) > 3 || d > 300) m += d;
+  }
+  return Math.round(m / 100) / 10;
+}
+
+export async function wialonConectado(env: Env) { return !!(await cfg(env, 'wialon_token')); }
+
+/** Comprueba el token y lo guarda. Devuelve el usuario de Wialon. */
+export async function guardarTokenWialon(env: Env, token: string) {
+  const r = await llamar<{ eid: string; au: string }>('token/login', { token, fl: 1 });
+  await llamar('core/logout', {}, r.eid).catch(() => {});
+  await env.DB.prepare(`INSERT INTO config (clave, valor) VALUES ('wialon_token', ?1) ON CONFLICT(clave) DO UPDATE SET valor=excluded.valor`).bind(token).run();
+  return r.au;
+}
+
+/** Peajes de una reserva: pasadas de todos los GPS del auto entre la entrega y la devolución. */
+export async function peajesDe(env: Env, autoId: string, inicio: string, fin: string) {
+  const token = await cfg(env, 'wialon_token');
+  if (!token) throw new Error('Falta conectar Wialon en Ajustes.');
+  const unidades: number[] = (JSON.parse((await cfg(env, 'wialon_unidades')) || '{}') as Record<string, number[]>)[autoId] ?? [];
+  if (!unidades.length) throw new Error('Este auto no tiene GPS asociado.');
+  const peajes: Peaje[] = JSON.parse((await cfg(env, 'peajes')) || '[]');
+  if (!peajes.length) throw new Error('Falta la lista de peajes.');
+  // Horas de la reserva: hora de Montevideo (UTC-3, sin horario de verano).
+  const aUnix = (s: string) => Math.floor(new Date(`${s.slice(0, 16)}:00-03:00`).getTime() / 1000);
+  const desde = aUnix(inicio), hasta = Math.min(aUnix(fin), Math.floor(Date.now() / 1000));
+  const { eid } = await llamar<{ eid: string }>('token/login', { token });
+  try {
+    const todas: Pasada[] = [];
+    let km: number | null = null;
+    for (const u of unidades) {
+      const m = await llamar<{ messages: { t: number; pos?: { x: number; y: number; s?: number } | null }[] }>('messages/load_interval',
+        { itemId: u, timeFrom: desde, timeTo: hasta, flags: 1, flagsMask: 0xff01, loadCount: 0xffffffff }, eid);
+      const pts = m.messages.filter((x) => x.pos).map((x) => ({ t: x.t, lat: x.pos!.y, lon: x.pos!.x, v: x.pos!.s }));
+      todas.push(...detectarPasadas(pts, peajes));
+      // Km: del primer GPS del auto que tenga datos (si tiene dos, el segundo es respaldo).
+      if (km === null && pts.length > 1) km = kmRecorridos(pts);
+      await llamar('messages/unload', {}, eid).catch(() => {});
+    }
+    // Si el auto tiene dos GPS, la misma pasada aparece dos veces: se junta.
+    todas.sort((a, b) => a.t - b.t);
+    const pasadas = todas.filter((p, i) => !todas.slice(0, i).some((q) => q.peaje === p.peaje && Math.abs(q.t - p.t) < 20 * 60));
+    const local = (t: number) => new Date((t - 3 * 3600) * 1000).toISOString().slice(0, 16);
+    const de = (n: string) => peajes.find((x) => x.nombre === n)!;
+    return {
+      pasadas: pasadas.map((p) => ({ peaje: p.peaje, ruta: de(p.peaje).ruta, km: de(p.peaje).km, ts: local(p.t),
+        // El punto real que mandó el GPS más cerca de la cabina: sirve de prueba (se abre en el mapa).
+        gps: { ts: local(p.gps.t).replace('T', ' ') + ':' + new Date(p.gps.t * 1000).toISOString().slice(17, 19), lat: +p.gps.lat.toFixed(6), lon: +p.gps.lon.toFixed(6), v: p.gps.v ?? null } })),
+      peajesConocidos: new Set(peajes.map((x) => x.nombre.replace(/\s*\(.*\)$/, ''))).size, km,
+      desde: inicio.slice(0, 16), hasta: fin.slice(0, 16), hastaAhora: aUnix(fin) > Math.floor(Date.now() / 1000),
+    };
+  } finally {
+    await llamar('core/logout', {}, eid).catch(() => {});
+  }
+}

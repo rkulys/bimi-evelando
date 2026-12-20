@@ -32,7 +32,7 @@ export interface Reserva {
   estado: 'pendiente_docs' | 'pendiente_aprobacion' | 'pendiente_sena' | 'confirmada' | 'vencida' | 'cancelada' | 'rechazada';
   notas: string; vence: string | null; origen: string; creado: string; actualizado: string;
   pagado: number | null; pago_nota: string | null;
-  libreta?: string | null; sena?: number | null;   // datos de libreta cargados a mano (JSON) y seña propia de la reserva
+  libreta?: string | null; sena?: number | null; peajes?: number | null; peajes_det?: string | null;   // datos de libreta cargados a mano (JSON) y seña propia de la reserva
 }
 export interface Documento {
   id: string; wa_id: string; reserva_id: string | null; r2_key: string; mime: string;

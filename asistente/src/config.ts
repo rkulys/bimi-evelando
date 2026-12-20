@@ -7,6 +7,7 @@ export interface Ajustes {
   botActivo: boolean;
   modelos: Modelo[];
   precioDia: number;
+  precioPeaje: number;                  // lo que se cobra por cada pasada por un peaje (SUCIVE)
   especiales: Record<string, number>;   // "MM-DD" → precio de ese día
   minDias: number;
   minDiasFiestas: number;               // mínimo si el alquiler incluye una fecha especial (24/12, 31/12)
@@ -44,6 +45,7 @@ export const AJUSTES_DEFAULT: Ajustes = {
     { id: 'alto', nombre: 'Suzuki Alto' },
   ],
   precioDia: 2500,
+  precioPeaje: 232,
   especiales: { '12-24': 3000, '12-31': 3000 },
   minDias: 3,
   minDiasFiestas: 5,

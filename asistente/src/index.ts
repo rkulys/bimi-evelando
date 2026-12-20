@@ -6,6 +6,7 @@ import {
 import { ahoraLocal, DAY, diaLocal, fmtLocal, humano, parseLocal } from './fechas';
 import { agregarPago, quitarPago, registrarPago, aprobar, asegurarAuto, avisarDuena, crearReserva, enCopiloto, guardarDocumento, icsCliente, icsDuena, linkIcs, linkWa, senaRecibida, textoReserva, tokenIcs } from './negocio';
 import { PANEL_HTML } from './panel';
+import { guardarTokenWialon, peajesDe, wialonConectado } from './peajes';
 import { LOGO_PNG, LOGO_192, LOGO_512 } from './logo';
 import { cotizar, problemaDias } from './precio';
 import { enviarTexto, firmaValida, leerWebhook } from './whatsapp';
@@ -196,10 +197,26 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
     })));
     const chats = (await env.DB.prepare(`SELECT * FROM chats ORDER BY ultimo DESC LIMIT 300`).all()).results;
     const avisos = (await env.DB.prepare(`SELECT texto, ts FROM mensajes WHERE wa_id='duena' AND ts >= ?1 ORDER BY id DESC LIMIT 20`).bind(fmtLocal(ahoraLocal() - DAY)).all()).results;
-    return json({ reservas: conDocs, chats, avisos, autos: await autos(env), ajustes: aj, ahora: fmtLocal(ahoraLocal()), calUrl: `${env.PUBLIC_URL}/cal/${env.CAL_TOKEN}.ics`, copiloto: enCopiloto(env) });
+    return json({ reservas: conDocs, chats, avisos, autos: await autos(env), ajustes: aj, ahora: fmtLocal(ahoraLocal()), calUrl: `${env.PUBLIC_URL}/cal/${env.CAL_TOKEN}.ics`, copiloto: enCopiloto(env), wialon: await wialonConectado(env) });
   }
   if ((m = /^\/doc\/([\w-]+)$/.exec(p))) return servirDoc(env, m[1]);
 
+  // Peajes del GPS: GET los busca en Wialon; POST guarda lo que se le cobra al cliente.
+  if ((m = /^\/reservas\/([\w-]+)\/peajes$/.exec(p))) {
+    const r = await env.DB.prepare(`SELECT * FROM reservas WHERE id=?1`).bind(m[1]).first<Reserva>();
+    if (!r) return json({ error: 'No existe la reserva' }, 404);
+    if (req.method === 'POST') {
+      const monto = Math.max(0, Math.round(Number(body.monto) || 0));
+      await env.DB.prepare(`UPDATE reservas SET peajes=?2, peajes_det=?3, actualizado=?4 WHERE id=?1`).bind(r.id, monto, String(body.det ?? '').slice(0, 4000), fmtLocal(ahoraLocal())).run();
+      return json({ ok: true });
+    }
+    try { return json(await peajesDe(env, r.auto_id, r.inicio, r.fin)); }
+    catch (e) { return json({ error: (e as Error).message }, 400); }
+  }
+  if (p === '/wialon/token' && req.method === 'POST') {
+    try { return json({ ok: true, usuario: await guardarTokenWialon(env, String(body.token ?? '').trim()) }); }
+    catch { return json({ error: 'Wialon no aceptó la conexión. Probá de nuevo.' }, 400); }
+  }
   if ((m = /^\/reservas\/([\w-]+)\/pagos$/.exec(p)) && req.method === 'POST') return json(await agregarPago(env, m[1], Number(body.monto), String(body.medio ?? ''), Number(body.recargo ?? 0), String(body.nota ?? '')));
   if ((m = /^\/pagos\/([\w-]+)$/.exec(p)) && req.method === 'DELETE') return json(await quitarPago(env, m[1]));
   if ((m = /^\/reservas\/([\w-]+)\/pago$/.exec(p)) && req.method === 'POST') return json(await registrarPago(env, m[1], Number(body.monto), String(body.nota ?? '')));
@@ -311,7 +328,7 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
     const aj = await leerAjustes(env), lista = await autos(env);
     const rs = (await env.DB.prepare(`SELECT * FROM reservas WHERE substr(inicio,1,10) BETWEEN ?1 AND ?2
       AND (estado='confirmada' OR COALESCE(pagado,0)>0) ORDER BY inicio`).bind(desde, hasta).all<Reserva>()).results;
-    const tot = { reservas: 0, dias: 0, total: 0, cobrado: 0, alquiler: 0, envio: 0, lejos: 0, extra: 0, ajustes: 0 };
+    const tot = { reservas: 0, dias: 0, total: 0, cobrado: 0, alquiler: 0, envio: 0, lejos: 0, extra: 0, ajustes: 0, peajes: 0 };
     const filas = rs.map((r) => {
       const modelo = lista.find((a) => a.id === r.auto_id)?.modelo;
       const c = cotizar(aj, parseLocal(r.inicio)!, parseLocal(r.fin)!, r.barrio, modelo, { edad: r.edad, antiguedad: r.antiguedad });
@@ -321,9 +338,9 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
       d.alquiler = Math.max(0, (r.total ?? 0) - d.envio - d.lejos - d.extra);
       const ajuste = (r.total ?? 0) - (d.alquiler + d.envio + d.lejos + d.extra);
       tot.reservas++; tot.dias += r.dias ?? 0; tot.total += r.total ?? 0; tot.cobrado += r.pagado ?? 0;
-      tot.alquiler += d.alquiler; tot.envio += d.envio; tot.lejos += d.lejos; tot.extra += d.extra; tot.ajustes += ajuste;
+      tot.alquiler += d.alquiler; tot.envio += d.envio; tot.lejos += d.lejos; tot.extra += d.extra; tot.ajustes += ajuste; tot.peajes += r.peajes ?? 0;
       return { id: r.id, nombre: r.nombre, auto: lista.find((a) => a.id === r.auto_id)?.nombre ?? r.auto_id, inicio: r.inicio, fin: r.fin, dias: r.dias,
-        barrio: r.barrio, total: r.total, pagado: r.pagado ?? 0, pago_nota: r.pago_nota ?? '', estado: r.estado, ...d, ajuste };
+        barrio: r.barrio, total: r.total, pagado: r.pagado ?? 0, pago_nota: r.pago_nota ?? '', estado: r.estado, ...d, ajuste, peajes: r.peajes ?? 0 };
     });
     // Cobrado = la plata que entró en el período, sea de la reserva que sea (una seña de enero cobrada en diciembre cuenta en diciembre).
     const pagos = (await env.DB.prepare(`SELECT p.*, r.nombre, r.inicio FROM pagos p LEFT JOIN reservas r ON r.id=p.reserva_id
