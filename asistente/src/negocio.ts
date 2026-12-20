@@ -260,7 +260,7 @@ export async function aprobar(env: Env, id: string, igual = false): Promise<{ ok
 /** Andrés verificó la transferencia de la seña: la reserva queda confirmada. */
 /** Registra lo cobrado. Si estaba pendiente y pagó algo, queda confirmada (sin mensaje al cliente). */
 /** Un pago puntual: lo que pagó el cliente por un medio, con el recargo (comisión) aparte. */
-export async function agregarPago(env: Env, id: string, pagoCliente: number, medio: string, recargo: number, nota: string): Promise<{ ok: boolean; error?: string }> {
+export async function agregarPago(env: Env, id: string, pagoCliente: number, medio: string, recargo: number, nota: string): Promise<{ ok: boolean; error?: string; id?: string }> {
   const r = await reserva(env, id);
   if (!r) return { ok: false, error: 'No existe' };
   recargo = Math.round(Number(recargo) || 0); pagoCliente = Math.round(Number(pagoCliente));
@@ -276,12 +276,13 @@ export async function agregarPago(env: Env, id: string, pagoCliente: number, med
     }
     cambios.estado = 'confirmada'; cambios.vence = null;
   }
+  const pid = uid('p');
   const resumen = [r.pago_nota, `${medio || 'Pago'} ${money(pagoCliente)}${recargo ? ` (recargo ${money(recargo)})` : ''}`].filter(Boolean).join(' + ');
   await env.DB.prepare(`INSERT INTO pagos (id, reserva_id, monto, fecha, nota, medio, recargo) VALUES (?1,?2,?3,?4,?5,?6,?7)`)
-    .bind(uid('p'), id, neto, ahoraTxt(), nota.trim(), medio.trim(), recargo).run();
+    .bind(pid, id, neto, ahoraTxt(), nota.trim(), medio.trim(), recargo).run();
   await env.DB.prepare(`UPDATE reservas SET pagado=COALESCE(pagado,0)+?2, pago_nota=?3, actualizado=?4 WHERE id=?1`).bind(id, neto, resumen.slice(0, 300), ahoraTxt()).run();
   if (Object.keys(cambios).length) await actualizarReserva(env, id, cambios);
-  return { ok: true };
+  return { ok: true, id: pid };
 }
 /** Borra un pago cargado por error y lo descuenta de lo cobrado. */
 export async function quitarPago(env: Env, pagoId: string): Promise<{ ok: boolean; error?: string }> {

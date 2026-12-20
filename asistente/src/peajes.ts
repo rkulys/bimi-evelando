@@ -53,7 +53,7 @@ async function llamar<T>(svc: string, params: unknown, sid?: string): Promise<T>
   const j = (await r.json()) as T & { error?: number };
   if (j && typeof j === 'object' && 'error' in j && j.error) {
     if (j.error === 7) throw new Error('Wialon no deja leer el recorrido de este auto con el usuario conectado (acceso denegado).');
-    if (j.error === 1 || j.error === 4) throw new Error('La conexión con Wialon venció. Volvé a conectar el GPS en Ajustes.');
+    if (j.error === 1 || j.error === 4) throw new Error('La conexión con Wialon venció. Volvé a conectar el GPS en Más → Ajustes.');
     throw new Error(`Wialon ${svc}: error ${j.error}`);
   }
   return j;
@@ -89,7 +89,7 @@ export async function guardarTokenWialon(env: Env, token: string) {
 /** Peajes de una reserva: pasadas de todos los GPS del auto entre la entrega y la devolución. */
 export async function peajesDe(env: Env, autoId: string, inicio: string, fin: string) {
   const token = await cfg(env, 'wialon_token');
-  if (!token) throw new Error('Falta conectar Wialon en Ajustes.');
+  if (!token) throw new Error('Falta conectar el GPS en Más → Ajustes.');
   const unidades: number[] = (JSON.parse((await cfg(env, 'wialon_unidades')) || '{}') as Record<string, number[]>)[autoId] ?? [];
   if (!unidades.length) throw new Error('Este auto no tiene GPS asociado.');
   const peajes: Peaje[] = JSON.parse((await cfg(env, 'peajes')) || '[]');

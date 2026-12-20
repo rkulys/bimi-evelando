@@ -1,10 +1,10 @@
-// Panel de Andrés (se abre en el iPhone y se puede agregar a la pantalla de inicio).
+// RENT098: panel de Don Andrés Rent a Car (se abre en el iPhone y se puede agregar a la pantalla de inicio).
 export const PANEL_HTML = /* html */ `<!DOCTYPE html>
 <html lang="es"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="apple-mobile-web-app-capable" content="yes"><meta name="format-detection" content="telephone=no,date=no,address=no,email=no"><meta name="apple-mobile-web-app-title" content="Don Andrés">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="format-detection" content="telephone=no,date=no,address=no,email=no"><meta name="apple-mobile-web-app-title" content="RENT098">
 <meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#ffffff"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default">
-<title>Don Andrés Rent a Car</title><link rel="icon" href="logo.png"><link rel="apple-touch-icon" href="logo.png"><link rel="manifest" href="manifest.webmanifest">
+<title>RENT098</title><link rel="icon" href="logo.png"><link rel="apple-touch-icon" href="logo.png"><link rel="manifest" href="manifest.webmanifest">
 <style>
 :root{--bg:#f4f4f2;--line:#e2e2de;--muted:#6b6b6b;--ok:#1f8a4c;--okbg:#e6f4ec;--warn:#b26a00;--warnbg:#fff3df;--bad:#c0392b;--badbg:#fdecea}
 *{box-sizing:border-box}html,body{overflow-x:clip}body{margin:0;background:var(--bg);font:16px/1.4 -apple-system,system-ui,sans-serif;color:#111;padding-bottom:calc(70px + env(safe-area-inset-bottom))}
@@ -58,7 +58,17 @@ h2.sec .tg{display:inline-flex;align-items:center;justify-content:center;width:2
 .barc{height:8px;border-radius:4px;background:#f0f0ec;margin:3px 0 9px;overflow:hidden}.barc i{display:block;height:100%;background:#111;border-radius:4px}
 .per{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px}.per button{padding:9px 6px;font-size:14px;white-space:nowrap}.per button.on{background:#111;color:#fff}
 .tiraeje{display:flex;justify-content:space-between;font-size:11px;color:#999}.ley{font-size:12px;color:#888}.ley b{display:inline-block;width:10px;height:10px;border-radius:3px;vertical-align:-1px;margin:0 3px 0 8px}
-body.nolog nav{display:none}.salir{display:none}
+nav button{position:relative}nav .cnt{position:absolute;top:4px;left:calc(50% + 8px)}
+.cnt{display:inline-block;min-width:18px;padding:0 5px;border-radius:99px;background:var(--bad);color:#fff;font-size:11px;font-weight:700;font-style:normal;line-height:18px;text-align:center}.cnt.hidden{display:none}
+.subnav{display:flex;gap:4px;margin:0 0 12px;background:#e9e9e5;padding:4px;border-radius:12px}.subnav button{flex:1;border:0;background:none;font:inherit;font-size:15px;font-weight:600;color:#555;padding:9px 6px;border-radius:9px}.subnav button.on{background:#fff;color:#111;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(78px + env(safe-area-inset-bottom));background:#111;color:#fff;border-radius:12px;padding:11px 16px;display:flex;gap:16px;align-items:center;z-index:60;font-size:15px;box-shadow:0 6px 20px rgba(0,0,0,.25);max-width:92vw}#toast button{background:none;border:0;color:#8fd0ff;font:inherit;font-weight:700;padding:0;white-space:nowrap}
+.tarea{display:flex;gap:10px;align-items:center;padding:11px 0;border-bottom:1px solid #f0f0ec}.tarea:last-child{border-bottom:0}.tarea .ic{font-size:22px;width:30px;text-align:center;flex:none}.tarea .tx{flex:1;min-width:0}.tarea .btn{padding:8px 12px;font-size:14px;white-space:nowrap;flex:none}
+.acc{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:6px}.acc button{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 4px;font:inherit;font-size:13px;font-weight:600;color:#111}.acc .n{display:block;font-size:22px;margin-bottom:2px}
+.paso{border:2px solid #111}.paso h3{font-size:17px}.btn.big{width:100%;padding:14px;font-size:17px;margin-top:10px}
+.pasos{margin-top:8px}.pasos>div{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid #f0f0ec}
+.vacio{text-align:center;color:var(--muted);padding:18px 12px;font-size:15px}.vacio b{display:block;color:#111;font-size:16px;margin-bottom:4px}
+.hbtn{border:1px solid var(--line);background:#fafaf8;border-radius:10px;padding:7px 11px;font:inherit;font-size:14px;color:#333;margin-left:8px;white-space:nowrap}#estado:empty{display:none}#estado{margin-left:6px}
+body.nolog nav,body.nolog .hbtn{display:none}.salir{display:none}
 @media (min-width:1000px){
  body{padding:0 0 0 190px}
  header{padding-left:20px;padding-right:20px}
@@ -70,17 +80,17 @@ body.nolog nav{display:none}.salir{display:none}
  main{max-width:1000px;padding:18px 24px}
  #modal{align-items:center}#modal>.card{max-width:720px;border-radius:16px;max-height:88vh}
  .docs{grid-template-columns:repeat(5,1fr)}
+ nav .cnt{position:static;margin-left:auto}
+ #toast{bottom:24px;margin-left:95px}
 }
 </style></head><body>
-<header><b style="display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:15px;min-width:0;overflow:hidden;flex:1"><img src="logo.png" alt="" width="22" height="22"><span id="neg">Don Andrés Rent a Car</span> <span id="tel" style="font-weight:400;color:#666;font-size:13px">098 098 098</span></b><span id="estado" class="badge"></span></header>
+<header><b style="display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:16px;min-width:0;overflow:hidden;flex:1"><img src="logo.png" alt="" width="22" height="22"><span>RENT098</span> <span id="neg" style="font-weight:400;color:#666;font-size:13px;overflow:hidden;text-overflow:ellipsis">Don Andrés Rent a Car</span></b><button class="hbtn" onclick="buscar()">🔎 Buscar</button><span id="estado" class="badge"></span></header>
 <main id="main"><div class="card">Cargando…</div></main>
 <nav>
- <button data-v="atender" class="on"><span class="n">💬</span>Atender</button>
- <button data-v="aprobar"><span class="n">✅</span>Aprobar</button>
- <button data-v="reservas"><span class="n">📅</span>Reservas</button>
- <button data-v="cotizar"><span class="n">💲</span>Cotizar</button>
- <button data-v="cuentas"><span class="n">📊</span>Cuentas</button>
- <button data-v="ajustes"><span class="n">⚙️</span>Ajustes</button>
+ <button data-v="hoy" class="on"><span class="n">🏠</span>Hoy</button>
+ <button data-v="cli"><span class="n">💬</span>Clientes<i class="cnt hidden" id="nb_cli"></i></button>
+ <button data-v="res"><span class="n">📅</span>Reservas</button>
+ <button data-v="mas"><span class="n">☰</span>Más</button>
  <button class="salir" onclick="salir()"><span class="n">🚪</span>Salir</button>
 </nav>
 <script>
@@ -93,7 +103,7 @@ const f=s=>{if(!s)return'';const d=new Date(s.slice(0,16)+':00Z');return DIAS[d.
 window._wtok=new URLSearchParams(location.search).get('access_token');if(window._wtok)history.replaceState(null,'',B+'/panel');
 let K=new URLSearchParams(location.search).get('k')||localStorage.getItem('k');
 if(K){localStorage.setItem('k',K);history.replaceState(null,'',B+'/panel')}
-let D=null,V='atender',chatAbierto=null,subidos=[],capturas=[];
+let D=null,V='hoy',chatAbierto=null,subidos=[],capturas=[];
 // Filtro de días (lo elige Andrés; queda guardado en este navegador). 0 = todos.
 let DV=+(localStorage.getItem('dv')??7);
 function reciente(t){if(!DV||!t)return true;return (new Date(D.ahora+'Z')-new Date(String(t).slice(0,16)+'Z'))/864e5<=DV}
@@ -112,7 +122,7 @@ async function api(p,o={}){const r=await fetch(B+'/api'+p,{...o,headers:{authori
 function pedirClave(msg){document.body.classList.add('nolog');$('#estado').textContent='';$('#estado').className='badge';$('#main').innerHTML='<form class="card" onsubmit="entrar(event)"><h3>Ingresá la clave del panel</h3>'+(msg?'<div class="alerta">'+esc(msg)+'</div>':'')+'<input type="text" name="username" value="Don Andrés" autocomplete="username" hidden><input id="k" name="password" type="password" autocomplete="current-password" autofocus required><div class="row"><button class="btn" type="submit">Entrar</button></div></form>'}
 function entrar(e){e.preventDefault();K=document.getElementById('k').value.trim();if(!K)return;localStorage.setItem('k',K);cargar()}
 function salir(){if(!confirm('¿Salir del panel en este dispositivo? Para volver a entrar vas a necesitar la clave.'))return;localStorage.removeItem('k');K=null;D=null;pedirClave()}
-async function cargar(){if(!K)return pedirClave();D=await api('/resumen');document.body.classList.remove('nolog');if(window._wtok){const t=window._wtok;window._wtok=null;const j=await api('/wialon/token',{method:'POST',body:{token:t}});if(j.ok){D.wialon=true;alert('✓ GPS conectado (usuario '+j.usuario+')')}}$('#tel').textContent=D.ajustes.telefono||'';if(D.ajustes.negocio){$('#neg').textContent=D.ajustes.negocio;document.title=D.ajustes.negocio}$('#estado').textContent=D.copiloto?'Copiloto':(D.ajustes.botActivo?'Asistente activo':'Asistente apagado');$('#estado').className='badge '+(D.copiloto||D.ajustes.botActivo?'ok':'bad');ver(V)}
+async function cargar(){if(!K)return pedirClave();D=await api('/resumen');document.body.classList.remove('nolog');if(window._wtok){const t=window._wtok;window._wtok=null;const j=await api('/wialon/token',{method:'POST',body:{token:t}});if(j.ok){D.wialon=j.usuario||true;toast('✓ GPS conectado ('+j.usuario+')')}}if(D.ajustes.negocio)$('#neg').textContent=D.ajustes.negocio;$('#estado').textContent=D.copiloto?'':(D.ajustes.botActivo?'Asistente activo':'Asistente apagado');$('#estado').className='badge '+(D.copiloto||D.ajustes.botActivo?'ok':'bad');ver(V)}
 const HI={auto:'El auto exacto. Los números del final son los de la matrícula. Si está ocupado en esas fechas no te deja guardar.',
  desde:'Día y hora en que le llevamos el auto al cliente. Solo de lunes a viernes.',
  hasta:'Día y hora en que retiramos el auto. Lo normal es a las 8:00 (como mucho a las 9:00). Solo de lunes a viernes.',
@@ -155,13 +165,13 @@ async function guardarEnv(w){const t=$('#envtx').value;if(window._env)window._en
 function waLink(w,t){return 'https://wa.me/'+w+'?text='+encodeURIComponent(t)}
 async function anotarEnviado(w,t){if(w)await api('/chats/'+w+'/enviar',{method:'POST',body:{texto:t}}).catch(()=>{})}
 async function abrirWa(w){const t=$('#envtx').value;if(window._env)window._env.ok=true;const num=w||(chatAbierto||'');window.open(waLink(num,t),'_blank');await anotarEnviado(num,t);cerrar();if(V==='atender'&&chatAbierto)abrirChat(chatAbierto)}
-async function copiarEnv(w){const t=$('#envtx').value;if(window._env)window._env.ok=true;await navigator.clipboard.writeText(t).catch(()=>{});await anotarEnviado(w||chatAbierto,t);alert('Copiado. Pegalo en el chat de WhatsApp.')}
+async function copiarEnv(w){const t=$('#envtx').value;if(window._env)window._env.ok=true;await navigator.clipboard.writeText(t).catch(()=>{});await anotarEnviado(w||chatAbierto,t);toast('Copiado ✓ Pegalo en el chat de WhatsApp')}
 function ctasPago(){return String(D.ajustes.formasPago||'').split('\\n').map(x=>x.trim()).filter(Boolean)}
 function numCuenta(l){const m=l.match(/\\d[\\d\\s-]{4,}\\d/g);return m?m.sort((a,b)=>b.length-a.length)[0].replace(/\\s/g,''):l}
 const debe=r=>(r.total||0)+(r.peajes||0);
 function cobrar(r){const falta=Math.max(0,debe(r)-(r.pagado||0));
  return '<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><span class="muted">Falta cobrar</span><b style="font-size:20px">'+money(falta)+'</b></div>'+
- '<div class="qrw"><img id="qrimg" alt="" onclick="qrGrande()"><div id="qrno" class="muted" style="display:none">Cargá el QR en Ajustes → Formas de pago.</div></div>'+
+ '<div class="qrw"><img id="qrimg" alt="" onclick="qrGrande()"><div id="qrno" class="muted" style="display:none">Cargá el QR en Más → Ajustes → Formas de pago.</div></div>'+
  '<div class="dsgw">'+ctasPago().map((l,i)=>'<div class="dsg"><span style="color:#111">'+esc(l)+'</span><button class="btn s mini" onclick="copiarCuenta('+i+',this)">Copiar n°</button></div>').join('')+
  '<div class="dsg"><span style="color:#111">💵 Efectivo al entregar el auto</span></div></div>'+
  '<div class="row"><button class="btn s" onclick="copiarPago('+falta+')">Copiar datos para mandar</button><button class="btn s" onclick="qrGrande()">Mostrar QR</button></div></div>'}
@@ -169,7 +179,7 @@ async function cargarQR(){const im=$('#qrimg');if(!im)return;if(!window._qr){con
  if(window._qr==='no'){im.style.display='none';$('#qrno').style.display='block'}else im.src=window._qr}
 function qrGrande(){if(!window._qr||window._qr==='no')return;const d=document.createElement('div');d.className='qrfull';d.innerHTML='<img src="'+window._qr+'">';d.onclick=()=>d.remove();document.body.appendChild(d)}
 function copiarCuenta(i,b){navigator.clipboard.writeText(numCuenta(ctasPago()[i]));b.textContent='Copiado ✓';setTimeout(()=>b.textContent='Copiar n°',1500)}
-function copiarPago(falta){navigator.clipboard.writeText('Total a pagar: '+money(falta)+'\\nPodés pagar en efectivo, con el QR de Mercado Pago o por transferencia a:\\n'+ctasPago().map(l=>'• '+l).join('\\n'));alert('Copiado. Pegalo en WhatsApp.')}
+function copiarPago(falta){navigator.clipboard.writeText('Total a pagar: '+money(falta)+'\\nPodés pagar en efectivo, con el QR de Mercado Pago o por transferencia a:\\n'+ctasPago().map(l=>'• '+l).join('\\n'));toast('Copiado ✓ Pegalo en WhatsApp')}
 function pago(r){const p=r.pagado||0;if(!p)return '';const n=r.pago_nota?' · '+esc(r.pago_nota):'';return '<div class="muted">💵 '+(p>=debe(r)?'<b>Pagado todo</b> ('+money(p)+')':'Pagó '+money(p)+' · falta '+money(debe(r)-p))+n+'</div>'}
 function waNum(s){let d=String(s).replace(/\\D/g,'');if(/^09\\d{7}$/.test(d))d='598'+d.slice(1);else if(/^9\\d{7}$/.test(d))d='598'+d;return d}
 function telefonos(r){const ls=String(r.telefono||'').split('\\n').map(x=>x.trim()).filter(Boolean);const vistos=[];
@@ -186,28 +196,69 @@ function tarjeta(r,acciones){const [c,t]=EST[r.estado]||['',r.estado];
  (r.docs?.length?'<div class="docs">'+r.docs.map(d=>{const dt=pj(d.datos,{});return '<a href="'+B+d.u+'" target="_blank" rel="noopener">'+((d.mime||'').startsWith('image/')?'<img loading="lazy" src="'+B+d.u+'">':'<div class="card">📄 PDF</div>')+'<span>'+(d.alertas?'⚠️ ':'')+(TIPO[d.tipo]||'No válido')+(dt.vencimiento?' · vence '+esc(dt.vencimiento):'')+'</span></a>'}).join('')+'</div>':'')+
  (r.autoOcupado?'<div class="alerta">🚫 El auto de esta reserva ya no está libre en esas fechas (se reservó para otro cliente).</div>':'')+alertas(r)+(r.docs?.some(d=>d.observaciones)?'<div class="muted">⚠️ '+r.docs.filter(d=>d.observaciones).map(d=>esc(d.observaciones)).join(' · ')+'</div>':'')+
  (acciones?'<div class="row">'+acciones+'</div>':'')+'</div>'}
-function ver(v){V=v;window._enChat=false;window._sucio=false;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));({atender,aprobar,reservas,chats,cotizar,cuentas,ajustes})[v]();scrollTo(0,0)}
+const TABS={hoy:['hoy'],cli:['aprobar','atender'],res:['reservas','cotizar'],mas:['cuentas','ajustes']};
+const SUBN={aprobar:'Para aprobar',atender:'Conversaciones',reservas:'Reservas',cotizar:'Cotizar',cuentas:'Cuentas',ajustes:'Ajustes'};
+const tabDe=v=>Object.keys(TABS).find(t=>TABS[t].includes(v))||'hoy';
+function subDe(t){const s=localStorage.getItem('sub_'+t);return TABS[t].includes(s)?s:TABS[t][0]}
+function marcarNav(t){document.querySelectorAll('nav button[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===t))}
+function nPend(){return D.chats.filter(c=>c.atencion).length+D.reservas.filter(r=>['pendiente_aprobacion','pendiente_sena','vencida'].includes(r.estado)).length}
+function contadores(){if(!D)return;const n=nPend(),e=document.getElementById('nb_cli');if(e){e.textContent=n;e.classList.toggle('hidden',!n)}}
+function subnav(v){const t=tabDe(v);if(TABS[t].length<2)return '';const n=nPend();return '<div class="subnav">'+TABS[t].map(x=>'<button class="'+(x===v?'on':'')+'" onclick="ver(\\''+x+'\\')">'+SUBN[x]+(x==='aprobar'&&n?' <i class="cnt">'+n+'</i>':'')+'</button>').join('')+'</div>'}
+function ver(v){if(v!=='hoy'&&TABS[v])v=subDe(v);V=v;window._enChat=false;window._sucio=false;const t=tabDe(v);if(TABS[t].length>1)localStorage.setItem('sub_'+t,v);marcarNav(t);({hoy,atender,aprobar,reservas,chats,cotizar,cuentas,ajustes})[v]();$('#main').insertAdjacentHTML('afterbegin',subnav(v));scrollTo(0,0);contadores()}
+function rerender(){const y=scrollY;ver(V);scrollTo(0,y)}
+function toast(t,undo){document.getElementById('toast')?.remove();clearTimeout(window._tt);const d=document.createElement('div');d.id='toast';d.innerHTML='<span>'+esc(t)+'</span>'+(undo?'<button>Deshacer</button>':'');
+ if(undo)d.querySelector('button').onclick=async()=>{d.remove();await undo();toast('Deshecho ✓')};document.body.appendChild(d);window._tt=setTimeout(()=>d.remove(),undo?8000:2500)}
+function vacio(t,s){return '<div class="card vacio"><b>'+t+'</b>'+(s||'')+'</div>'}
+// Pantalla de inicio: lo que hay que hacer hoy, cada cosa con su botón.
+function hoyTareas(){const hoy=D.ahora.slice(0,10),man=iso(new Date(ms(hoy+'T00:00')+864e5)),T=[],M=[],act=D.reservas.filter(r=>ACT.includes(r.estado));
+ const nm=r=>esc(r.nombre||'+'+r.wa_id),dir=r=>esc(auto(r.auto_id))+(r.direccion?' · '+esc([r.direccion,r.barrio].filter(Boolean).join(', ')):''),q=r=>"'"+r.id+"'",fal=r=>Math.max(0,debe(r)-(r.pagado||0));
+ const fh=s=>f(s).slice(0,-5)+hr(s.slice(11,16)),add=(L,ic,t,s,btn,fn)=>L.push({ic,t,s,btn,fn});
+ act.filter(r=>r.fin.slice(0,10)===hoy).sort((a,b)=>a.fin.localeCompare(b.fin)).forEach(r=>add(T,'🔑','Recibir el auto de '+nm(r)+' · '+hr(r.fin.slice(11,16)),dir(r),'Recibir auto','verReserva('+q(r)+')'));
+ act.filter(r=>r.inicio.slice(0,10)===hoy).sort((a,b)=>a.inicio.localeCompare(b.inicio)).forEach(r=>add(T,'🚗','Entregar a '+nm(r)+' · '+hr(r.inicio.slice(11,16)),dir(r),'Entregar auto','verReserva('+q(r)+')'));
+ D.chats.filter(c=>c.atencion).forEach(c=>add(T,'🙋','Te necesita '+esc(nomC(c)),esc(c.atencion),'Abrir chat',"abrirChat('"+c.wa_id+"')"));
+ D.reservas.filter(r=>r.estado==='pendiente_aprobacion').forEach(r=>add(T,'✅','Aprobar la reserva de '+nm(r),esc(auto(r.auto_id))+' · '+fh(r.inicio),'Ver y aprobar','verReserva('+q(r)+')'));
+ D.reservas.filter(r=>r.estado==='vencida').forEach(r=>add(T,'⌛','Se venció la seña de '+nm(r),'El auto se liberó. Si pagó igual, se vuelve a reservar.','Ver','verReserva('+q(r)+')'));
+ act.filter(r=>r.estado==='confirmada'&&fal(r)&&r.inicio.slice(0,10)<=man&&r.inicio.slice(0,10)!==hoy&&r.fin.slice(0,10)!==hoy).forEach(r=>add(T,'💵','Cobrar '+money(fal(r))+' a '+nm(r),r.inicio.slice(0,10)===man?'Se entrega mañana':(r.fin<D.ahora?'Ya devolvió el auto':'Tiene el auto ahora'),'Cobrar','verReserva('+q(r)+');irCobrar()'));
+ D.reservas.filter(r=>r.estado==='pendiente_sena').forEach(r=>add(T,'⏳','Esperando la seña de '+nm(r),esc(auto(r.auto_id))+' · '+fh(r.inicio),'Ver','verReserva('+q(r)+')'));
+ const pd=D.reservas.filter(r=>r.estado==='pendiente_docs'&&reciente(r.actualizado)).length;if(pd)add(T,'📄',pd+' esperando documentos','Cuando los manden, aprobás desde Clientes.','Ver',"ver('aprobar')");
+ act.filter(r=>r.fin.slice(0,10)===man).forEach(r=>add(M,'🔑','Recibir de '+nm(r)+' · '+hr(r.fin.slice(11,16)),dir(r),'Ver','verReserva('+q(r)+')'));
+ act.filter(r=>r.inicio.slice(0,10)===man).forEach(r=>add(M,'🚗','Entregar a '+nm(r)+' · '+hr(r.inicio.slice(11,16)),dir(r),'Ver','verReserva('+q(r)+')'));
+ return [T,M]}
+function tareaHTML(t){return '<div class="tarea"><span class="ic">'+t.ic+'</span><span class="tx"><b>'+t.t+'</b>'+(t.s?'<br><span class="muted">'+t.s+'</span>':'')+'</span><button class="btn" onclick="'+t.fn+'">'+t.btn+'</button></div>'}
+function hoy(){const [T,M]=hoyTareas(),x=new Date(D.ahora.slice(0,10)+'T00:00:00Z');
+ $('#main').innerHTML='<div class="acc"><button onclick="ver(\\'atender\\')"><span class="n">💬</span>Atender cliente</button><button onclick="ver(\\'cotizar\\')"><span class="n">💲</span>Cotizar</button><button onclick="abrirNueva()"><span class="n">＋</span>Nueva reserva</button></div>'+
+ '<h2>Hoy · '+DIAS[x.getUTCDay()]+' '+x.getUTCDate()+'/'+(x.getUTCMonth()+1)+'</h2>'+(T.length?'<div class="card" style="padding:2px 14px">'+T.map(tareaHTML).join('')+'</div>':vacio('Todo al día ✓','No hay nada pendiente para hoy. Cuando haya que aprobar, entregar, recibir o cobrar, aparece acá.'))+
+ (M.length?'<h2>Mañana</h2><div class="card" style="padding:2px 14px">'+M.map(tareaHTML).join('')+'</div>':'')+
+ sec('hagenda','Próximos 14 días',agenda(D.reservas.filter(r=>ACT.includes(r.estado)&&r.fin>=D.ahora)),false)}
+// Buscador de arriba: reservas y conversaciones por nombre, celular o matrícula.
+function buscar(){if(!D)return;modal('<h3>🔎 Buscar</h3><input id="bq" type="search" placeholder="Nombre, celular o matrícula (ej. 44)" oninput="buscarEn(this.value)" autocomplete="off"><div id="bres" style="margin-top:8px"><div class="muted">Busca en todas las reservas y conversaciones.</div></div>');setTimeout(()=>{const e=$('#bq');if(e)e.focus()},60)}
+const sinAc=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'');
+function buscarEn(q0){const q=sinAc(q0).trim(),dg=q.replace(/\\D/g,'').replace(/^598/,'').replace(/^0/,''),el=$('#bres');if(q.length<2){el.innerHTML='<div class="muted">Escribí al menos 2 letras o números.</div>';return}
+ const okR=r=>sinAc([r.nombre,auto(r.auto_id),r.direccion,r.barrio].join(' ')).includes(q)||(dg.length>=4&&(String(r.telefono||'').replace(/\\D/g,'')+' '+String(r.wa_id||'')).includes(dg));
+ const R=D.reservas.filter(okR).sort((a,b)=>b.inicio.localeCompare(a.inicio)).slice(0,15),C=D.chats.filter(c=>sinAc(nomC(c)).includes(q)||(dg.length>=4&&String(c.wa_id).includes(dg))).slice(0,10);
+ el.innerHTML=((R.length?'<h2>Reservas</h2><div class="card" style="padding:2px 14px">'+R.map(r=>filaR(r).replace('onclick="','onclick="cerrar();')).join('')+'</div>':'')+
+  (C.length?'<h2>Conversaciones</h2><div class="card" style="padding:2px 14px">'+C.map(c=>'<div class="fila" onclick="cerrar();abrirChat(\\''+c.wa_id+'\\')"><span style="flex:1;min-width:0"><b>'+esc(nomC(c))+'</b><br><span class="muted">+'+esc(c.wa_id)+(c.ultimo?' · '+f(c.ultimo):'')+'</span></span></div>').join('')+'</div>':''))||vacio('No encontré nada','Probá con otra parte del nombre o con los últimos números del celular.')}
 function aprobar(){const pa=D.reservas.filter(r=>r.estado==='pendiente_aprobacion'),pdTodas=D.reservas.filter(r=>r.estado==='pendiente_docs'),pd=pdTodas.filter(r=>reciente(r.actualizado)),ps=D.reservas.filter(r=>r.estado==='pendiente_sena'),pv=D.reservas.filter(r=>r.estado==='vencida');
  const atencion=D.chats.filter(c=>c.atencion);
  $('#main').innerHTML=(atencion.length?sec('nec','🙋 Te necesitan ('+atencion.length+')',atencion.map(c=>'<div class="card" onclick="abrirChat(\\''+c.wa_id+'\\')"><h3>🙋 '+esc(nomC(c))+'</h3><div class="muted">'+esc(c.atencion)+'</div></div>').join('')):'')+
- sec('pa','Para aprobar ('+pa.length+')',pa.map(r=>tarjeta(r,'<button class="btn" onclick="ap(\\''+r.id+'\\')">Aprobar y enviar</button><button class="btn r" onclick="rech(\\''+r.id+'\\')">Rechazar</button>')).join('')||'<div class="muted">Nada para aprobar.</div>')+
- sec('ps','Esperando seña ('+ps.length+')',ps.map(r=>tarjeta(r,'<button class="btn" onclick="sena(\\''+r.id+'\\')">Seña recibida</button><button class="btn s" onclick="verReserva(\\''+r.id+'\\')">Registrar pago</button><button class="btn s" onclick="sinSena(\\''+r.id+'\\')">Confirmar sin seña</button><button class="btn s" onclick="cancelar(\\''+r.id+'\\')">Liberar auto</button>')).join('')||'<div class="muted">Ninguna.</div>')+
+ sec('pa','Para aprobar ('+pa.length+')',pa.map(r=>tarjeta(r,'<button class="btn" onclick="ap(\\''+r.id+'\\')">✅ Aprobar y enviar</button><button class="btn r" onclick="rech(\\''+r.id+'\\')">Rechazar</button>')).join('')||vacio('Nada para aprobar ✓','Cuando un cliente complete sus datos y documentos, aparece acá.'))+
+ sec('ps','Esperando seña ('+ps.length+')',ps.map(r=>tarjeta(r,'<button class="btn" onclick="sena(\\''+r.id+'\\')">💵 Llegó la seña</button><button class="btn s" onclick="verReserva(\\''+r.id+'\\')">Registrar pago</button><button class="btn s" onclick="sinSena(\\''+r.id+'\\')">Confirmar sin seña</button><button class="btn s" onclick="cancelar(\\''+r.id+'\\')">Liberar auto</button>')).join('')||vacio('Ninguna esperando seña','Después de aprobar, la reserva espera acá hasta que llegue la seña.'))+
  (pv.length?sec('pv','Seña vencida, auto liberado ('+pv.length+')',pv.map(r=>tarjeta(r,'<button class="btn s" onclick="sena(\\''+r.id+'\\')">Pagó igual</button><button class="btn r" onclick="cancelar(\\''+r.id+'\\')">Descartar</button>')).join('')):'')+
- sec('pd','Esperando documentos ('+pd.length+')',selDias()+ocultos(pdTodas.length-pd.length)+(pd.map(r=>tarjeta(r,'<button class="btn" onclick="ap(\\''+r.id+'\\',1)">Aprobar igual</button><button class="btn s" onclick="cancelar(\\''+r.id+'\\')">Descartar</button>')).join('')||'<div class="muted">Ninguna.</div>'))+
- sec('av','Avisos ('+D.avisos.length+')',D.avisos.map(a=>'<div class="card muted"><small>'+f(a.ts)+'</small><br>'+esc(a.texto)+'</div>').join('')||'<div class="muted">Sin avisos.</div>',false)}
+ sec('pd','Esperando documentos ('+pd.length+')',selDias()+ocultos(pdTodas.length-pd.length)+(pd.map(r=>tarjeta(r,'<button class="btn" onclick="ap(\\''+r.id+'\\',1)">Aprobar igual</button><button class="btn s" onclick="cancelar(\\''+r.id+'\\')">Descartar</button>')).join('')||vacio('Ninguna esperando documentos')))+
+ sec('av','Avisos ('+D.avisos.length+')',D.avisos.map(a=>'<div class="card muted"><small>'+f(a.ts)+'</small><br>'+esc(a.texto)+'</div>').join('')||'<div class="muted">Sin avisos.</div>',false)+(atencion.length||pa.length||ps.length||pv.length?'':'<div class="row"><button class="btn s" onclick="ver(\\'atender\\')">💬 Ir a Conversaciones</button></div>')}
 async function ap(id,igual){if(!confirm(igual?'Todavía le faltan cosas (mirá la tarjeta). ¿Aprobar igual?':'¿Aprobar? El cliente recibe la reserva y los datos para la seña.'))return;const r=await api('/reservas/'+id+'/aprobar'+(igual?'?igual=1':''),{method:'POST'});
- const w=D.reservas.find(x=>x.id===id)?.wa_id;if(r.texto&&(r.wa||r.error))mostrarEnvio('Mandale la reserva y después la SOLICITUD DE PAGO de la seña (📎 → Pago en WhatsApp). Desde ahora corren las '+D.ajustes.horasParaSena+' horas.',r.texto,r.wa,w);else if(r.ok)alert('Aprobada y enviada ✓');cargar()}
+ const w=D.reservas.find(x=>x.id===id)?.wa_id;if(r.texto&&(r.wa||r.error))mostrarEnvio('Mandale la reserva y después la SOLICITUD DE PAGO de la seña (📎 → Pago en WhatsApp). Desde ahora corren las '+D.ajustes.horasParaSena+' horas.',r.texto,r.wa,w);else if(r.ok)toast('Aprobada y enviada ✓');cargar()}
 async function sinSena(id){if(!confirm('¿Confirmar la reserva sin seña? El auto queda reservado y no se libera solo.'))return;const r=await api('/reservas/'+id+'/sena?sin=1',{method:'POST'});if(!r.ok)alert(r.error||'No se pudo');await cargar();ver(V)}
 async function sena(id){if(!confirm('¿Ya verificaste la transferencia de la seña?'))return;const r=await api('/reservas/'+id+'/sena',{method:'POST'});
- const w=D.reservas.find(x=>x.id===id)?.wa_id;if(r.texto)mostrarEnvio('Avisale que quedó confirmada',r.texto,r.wa,w);else if(r.ok)alert('Confirmada ✓');cargar()}
+ const w=D.reservas.find(x=>x.id===id)?.wa_id;if(r.texto)mostrarEnvio('Avisale que quedó confirmada',r.texto,r.wa,w);else if(r.ok)toast('Confirmada ✓');cargar()}
 async function rech(id){const msg=prompt('Mensaje para el cliente (vacío para no mandar nada; podés escribirle vos desde WhatsApp):','');if(msg===null)return;
  const r=await api('/reservas/'+id+'/rechazar',{method:'POST',body:{mensaje:msg||undefined}});if(r.wa)mostrarEnvio('Mandale el mensaje',msg,r.wa,D.reservas.find(x=>x.id===id)?.wa_id);cargar()}
 async function cancelar(id){if(!confirm('¿Cancelar esta reserva y liberar el auto?'))return;await api('/reservas/'+id+'/cancelar',{method:'POST',body:{}});cargar()}
 async function copiarTexto(id){const r=await api('/reservas/'+id+'/texto',{method:'POST'});const rv=D.reservas.find(x=>x.id===id)||{};const w=String(rv.wa_id||'').replace(/\\D/g,'');window._txr=r.texto||'';
  modal('<h3>Reserva para el cliente</h3><textarea id="txr" rows="14" style="width:100%">'+esc(window._txr)+'</textarea><div class="row"><button class="btn s" onclick="copiarTxr()">📋 Copiar</button>'+(w?'<a class="btn" style="text-align:center;text-decoration:none" target="_blank" href="https://wa.me/'+w+'?text='+encodeURIComponent(window._txr)+'">💬 Abrir WhatsApp</a>':'')+'</div>')}
-function copiarTxr(){const t=$('#txr');t.select();(navigator.clipboard?navigator.clipboard.writeText(t.value):Promise.reject()).then(()=>alert('Copiado'),()=>{document.execCommand('copy');alert('Copiado')})}
+function copiarTxr(){const t=$('#txr');t.select();(navigator.clipboard?navigator.clipboard.writeText(t.value):Promise.reject()).then(()=>toast('Copiado ✓'),()=>{document.execCommand('copy');toast('Copiado ✓')})}
 let ORD=localStorage.getItem('ord')||'inicio';
-function cambiarOrden(v){ORD=v;localStorage.setItem('ord',v);reservas()}
+function cambiarOrden(v){ORD=v;localStorage.setItem('ord',v);rerender()}
 const ACT=['confirmada','pendiente_sena','pendiente_aprobacion','pendiente_docs'];
 function badgeR(r){const [c,t]=EST[r.estado]||['',r.estado];return '<span class="badge '+c+'">'+t+'</span>'}
 function pagoCorto(r){const p=r.pagado||0;return p?(p>=debe(r)?' · pagado ✓':' · pagó '+money(p)):''}
@@ -222,8 +273,8 @@ function tira(rs){const t0=ms(D.ahora.slice(0,10)+'T00:00'),span=30*864e5;
  return '<div class="tira">'+rs.map(r=>{const a=Math.max(0,(ms(r.inicio)-t0)/span*100),b=Math.min(100,(ms(r.fin)-t0)/span*100);if(b<=0||a>=100)return '';
   return '<i class="'+(r.estado==='confirmada'?'c':'p')+'" style="left:'+a.toFixed(2)+'%;width:'+Math.max(1.5,b-a).toFixed(2)+'%" title="'+esc(r.nombre||'')+'" onclick="verReserva(\\''+r.id+'\\')"></i>'}).join('')+'</div><div class="tiraeje"><span>hoy</span><span>1 sem</span><span>2 sem</span><span>3 sem</span><span>30 días</span></div>'}
 let CALD=+(localStorage.getItem('cald')||14),CALO=0,CALG=false;
-function calMover(n){CALO=n?CALO+n:0;reservas();if(CALG)calAmpliar(true)}
-function calDias(n){CALD=+n;localStorage.setItem('cald',n);reservas();if(CALG)calAmpliar(true)}
+function calMover(n){CALO=n?CALO+n:0;rerender();if(CALG)calAmpliar(true)}
+function calDias(n){CALD=+n;localStorage.setItem('cald',n);rerender();if(CALG)calAmpliar(true)}
 function calAmpliar(on){CALG=on;document.getElementById('calfull')?.remove();if(on){const d=document.createElement('div');d.id='calfull';d.innerHTML=calendario();document.body.appendChild(d)}}
 addEventListener('keydown',e=>{if(e.key==='Escape'&&CALG)calAmpliar(false)});
 function calendario(){const hoy=D.ahora.slice(0,10),t0=ms(hoy+'T00:00')+CALO*864e5,N=CALD,dias=[];
@@ -256,13 +307,13 @@ function reservas(){const cmp=(a,b)=>a[ORD].localeCompare(b[ORD]);
   sec('cal','📆 Calendario',calendario())+
   sec('agenda','Próximos 14 días',agenda(act))+
   sec('autos','Por auto',porAuto)+
-  sec('lista','Reservas activas ('+act.length+')',act.length?'<div class="card" style="padding:4px 14px">'+act.map(filaR).join('')+'</div>':'<div class="muted">Ninguna.</div>')+
+  sec('lista','Reservas activas ('+act.length+')',act.length?'<div class="card" style="padding:4px 14px">'+act.map(filaR).join('')+'</div>':vacio('No hay reservas activas','Tocá ＋ Nueva para cargar una.'))+
   (otras.length?sec('otras','Pasadas y canceladas ('+otras.length+')','<div class="card" style="padding:4px 14px">'+otras.map(filaR).join('')+'</div>',false):'')+
   sec('nueva','＋ Nueva reserva manual','<div class="card">'+L('Pegar reserva de WhatsApp','Pegá el texto de una reserva que ya mandaste y tocá Armar: completa los campos de abajo. Revisalos antes de guardar.')+'<textarea id="npeg" rows="4" placeholder="Vie.8/1/27 12h a Lun.11/1/27 9h&#10;Joy $9500 (seña $2000)&#10;Juan Pérez 099 123 456&#10;…"></textarea><div class="row" style="margin-top:6px"><button class="btn s" id="narm" onclick="armarPegada()">✨ Armar</button></div><hr style="border:0;border-top:1px solid var(--line);margin:14px 0">'+L('Auto',HI.auto)+'<select id="na">'+D.autos.map(a=>'<option value="'+a.id+'">'+esc(a.nombre)+'</option>').join('')+'</select><div id="nsug" class="muted" style="font-size:12px;margin-top:4px"></div>'+
   L('Desde',HI.desde)+'<input id="nd" type="datetime-local" onchange="sugerirAuto()">'+L('Hasta',HI.hasta)+'<input id="nh" type="datetime-local" onchange="sugerirAuto()">'+L('Nombre',HI.nombre)+'<input id="nn">'+L('Teléfonos',HI.tel)+'<textarea id="nt" rows="2" placeholder="091 623 937 José&#10;099 123 456 Marta (esposa)"></textarea>'+
   L('Edad',HI.edad)+'<input id="ne" type="number">'+libCampos('n',null)+adicCampos('n',null)+
   L('Dirección',HI.dir)+'<input id="ndir">'+L('Barrio',HI.barrio)+'<input id="nb">'+L('Total (vacío = calcular)',HI.total)+'<input id="ntot" type="number">'+L('Notas',HI.notas)+'<textarea id="nno" rows="3"></textarea>'+
-  '<div class="row"><button class="btn" onclick="nueva()">Guardar</button></div></div>',false);nuevaFechas()}
+  '<div class="row"><button class="btn" onclick="nueva()">Guardar reserva</button></div></div>',false);nuevaFechas()}
 function mejorAuto(c,d,h){const t=x=>Date.parse(x+'Z'),L=60*864e5,rs=D.reservas.filter(r=>ACT.includes(r.estado));
  const hue=id=>{let an=L,de=L;rs.forEach(r=>{if(r.auto_id!==id)return;if(r.fin<=d)an=Math.min(an,t(d)-t(r.fin));if(r.inicio>=h)de=Math.min(de,t(r.inicio)-t(h))});return an+de};
  return c.filter(z=>libreEn(z.id,d,h)).map((a,k)=>({a,k,v:hue(a.id)})).sort((x,y)=>x.v-y.v||x.k-y.k).map(x=>x.a)[0]}
@@ -278,13 +329,13 @@ async function armarPegada(){const t=$('#npeg').value.trim();if(!t)return alert(
   if(a)$('#na').value=a;const falta=[!x.desde&&'desde',!x.hasta&&'hasta',!a&&'auto',x.edad==null&&'edad',!x.barrio&&'barrio'].filter(Boolean);
   alert('Listo. Revisá los datos'+(x.barrio&&x.barrio_deducido?' (el barrio '+x.barrio+' lo saqué de la dirección)':'')+(falta.length?' y completá: '+falta.join(', '):'')+'.')}finally{b.disabled=false;b.textContent='✨ Armar'}}
 function nuevaFechas(){const t0=ms(D.ahora.slice(0,10)+'T00:00'),nd=$('#nd'),nh=$('#nh');if(nd&&!nd.value)nd.value=iso(new Date(t0+864e5))+'T11:30';if(nh&&!nh.value)nh.value=iso(new Date(t0+4*864e5))+'T'+(D.ajustes.horaDevolucion||'08:00')}
-function abrirNueva(){localStorage.setItem('sec_nueva','1');reservas();document.getElementById('s_nueva').scrollIntoView({behavior:'smooth'})}
+function abrirNueva(){localStorage.setItem('sec_nueva','1');ver('reservas');document.getElementById('s_nueva').scrollIntoView({behavior:'smooth'})}
 async function nueva(){const g=i=>document.getElementById(i).value;const r=await api('/reservas',{method:'POST',body:{auto_id:g('na'),modelo:D.autos.find(a=>a.id===g('na')).modelo,desde:g('nd'),hasta:g('nh'),nombre:g('nn'),telefono:g('nt'),edad:g('ne'),libreta:libData('n'),sena:g('nsen'),direccion:g('ndir'),barrio:g('nb'),total:g('ntot')||undefined,notas:g('nno')}});
- if(r.ok){alert('Guardada: '+money(r.reserva.total));cargar()}}
+ if(r.ok){toast('Reserva guardada ✓ '+money(r.reserva.total));localStorage.setItem('sec_nueva','0');cargar()}}
 function tel(s){let d=String(s||'').replace(/\\D/g,'');if(/^09\\d{7}$/.test(d))d='598'+d.slice(1);else if(/^9\\d{7}$/.test(d))d='598'+d;return d}
 function atender(){$('#main').innerHTML='<div class="card"><h3>Atender un cliente</h3>'+L('Celular del cliente','El número del cliente, como aparece en WhatsApp. Puede ser 099… o +598…. Si ya existe, se abre su conversación.')+'<input id="at" type="tel" placeholder="099 123 456">'+
- L('Nombre (opcional)','Para reconocerlo en la lista de Recientes.')+'<input id="an"><div class="row"><button class="btn" onclick="nuevoChat()">Abrir</button></div></div>'+
- '<h2 class="sec" style="cursor:default"><span>Recientes</span></h2>'+selDias()+'<input id="busca" placeholder="Buscar por nombre o número" oninput="filtrarChats(this.value)" style="margin-bottom:10px">'+ocultos(D.chats.filter(c=>!reciente(c.ultimo)).length)+D.chats.filter(c=>reciente(c.ultimo)).map(c=>'<div class="card chat" data-q="'+esc((nomC(c)+' '+c.wa_id).toLowerCase())+'" onclick="abrirChat(\\''+c.wa_id+'\\')"><div style="display:flex;justify-content:space-between"><h3>'+esc(nomC(c))+'</h3><span class="muted">'+f(c.ultimo)+'</span></div>'+(c.atencion?'<span class="badge bad">'+esc(c.atencion)+'</span>':'')+'</div>').join('')}
+ L('Nombre (opcional)','Para reconocerlo en la lista de Recientes.')+'<input id="an"><div class="row"><button class="btn" onclick="nuevoChat()">Abrir conversación</button></div></div>'+
+ '<h2 class="sec" style="cursor:default"><span>Recientes</span></h2>'+selDias()+'<input id="busca" placeholder="Buscar por nombre o número" oninput="filtrarChats(this.value)" style="margin-bottom:10px">'+ocultos(D.chats.filter(c=>!reciente(c.ultimo)).length)+D.chats.filter(c=>reciente(c.ultimo)).map(c=>'<div class="card chat" data-q="'+esc((nomC(c)+' '+c.wa_id).toLowerCase())+'" onclick="abrirChat(\\''+c.wa_id+'\\')"><div style="display:flex;justify-content:space-between"><h3>'+esc(nomC(c))+'</h3><span class="muted">'+f(c.ultimo)+'</span></div>'+(c.atencion?'<span class="badge bad">'+esc(c.atencion)+'</span>':'')+'</div>').join('')+(D.chats.length?'':vacio('Todavía no hay conversaciones','Escribí el celular del cliente arriba y tocá Abrir conversación.'))}
 function filtrarChats(q){q=q.toLowerCase().replace(/^0/,'').replace(/\\s/g,'');document.querySelectorAll('.card.chat').forEach(e=>{e.style.display=!q||e.dataset.q.replace(/\\s/g,'').includes(q)?'':'none'})}
 async function nuevoChat(){const w=tel($('#at').value);if(w.length<8)return alert('Revisá el número');chatAbierto=w;const n=$('#an').value.trim();window._nombre=n;
  if(n){const c=D.chats.find(x=>x.wa_id===w);if(!c||!c.nombre)await api('/chats/'+w+'/nombre',{method:'POST',body:{nombre:n}})}abrirChat(w)}
@@ -309,8 +360,8 @@ async function generar(){const b=$('#gen');b.disabled=true;b.textContent='Pensan
 function chats(){$('#main').innerHTML='<h2>Conversaciones</h2>'+D.chats.map(c=>{const p=c.pausado_hasta&&c.pausado_hasta>D.ahora;
  return '<div class="card" onclick="abrirChat(\\''+c.wa_id+'\\')"><div style="display:flex;justify-content:space-between"><h3>'+esc(nomC(c))+'</h3><span class="muted">'+f(c.ultimo)+'</span></div>'+
  (p?'<span class="badge warn">Atendés vos</span> ':'<span class="badge ok">Asistente</span> ')+(c.atencion?'<span class="badge bad">'+esc(c.atencion)+'</span>':'')+'</div>'}).join('')}
-async function abrirChat(w){chatAbierto=w;V='atender';window._enChat=true;subidos=[];capturas=[];const r=await api('/chats/'+w+'/mensajes');const c=r.chat||{};const p=c.pausado_hasta&&c.pausado_hasta>D.ahora;
- window._cn=c.nombre||'';window._perf=c.perfil;$('#main').innerHTML='<div class="card chead"><h3>'+esc(nomC(c,w))+'</h3><div class="muted">+'+esc(w)+' · <a href="https://wa.me/'+w+'">Abrir en WhatsApp</a> · <a href="#" onclick="renombrar();return false">✏️ Cambiar nombre</a> · <a href="#" onclick="renumerar();return false">📱 Cambiar número</a></div>'+
+async function abrirChat(w){chatAbierto=w;V='atender';marcarNav('cli');window._enChat=true;subidos=[];capturas=[];const r=await api('/chats/'+w+'/mensajes');const c=r.chat||{};const p=c.pausado_hasta&&c.pausado_hasta>D.ahora;
+ window._cn=c.nombre||'';window._perf=c.perfil;$('#main').innerHTML='<div class="card chead"><button class="btn s mini" style="margin-bottom:6px" onclick="ver(\\'atender\\')">← Conversaciones</button><h3>'+esc(nomC(c,w))+'</h3><div class="muted">+'+esc(w)+' · <a href="https://wa.me/'+w+'">Abrir en WhatsApp</a> · <a href="#" onclick="renombrar();return false">✏️ Cambiar nombre</a> · <a href="#" onclick="renumerar();return false">📱 Cambiar número</a></div>'+
  (D.copiloto?(c.atencion?'<div class="row"><button class="btn s" onclick="chatAccion(\\'reanudar\\')">Marcar resuelto</button></div>':''):'<div class="row">'+(p?'<button class="btn" onclick="chatAccion(\\'reanudar\\')">Que siga el asistente</button>':'<button class="btn s" onclick="chatAccion(\\'pausar\\')">Lo atiendo yo</button>')+'</div>')+'</div>'+
  r.mensajes.map(m=>'<div class="msg '+m.quien+'"><small>'+({cliente:'Cliente',bot:'Asistente',duena:'Enviado',sistema:'Aviso'}[m.quien])+' · '+f(m.ts)+'</small>'+esc(m.texto)+'</div>').join('')+
  ((r.cotizaciones||[]).length?'<div class="card" style="margin-top:10px;border:1px dashed #bbb"><div class="muted" style="font-size:12px">🔒 Solo para vos · desglose de lo cotizado (no se manda al cliente)</div>'+r.cotizaciones.map((c,i)=>'<div style="margin-top:8px'+(i?';opacity:.65':'')+'"><div style="display:flex;justify-content:space-between"><b>'+f(c.desde)+' → '+f(c.hasta)+'</b><b>'+money(c.total)+'</b></div><div class="muted" style="font-size:13px">'+c.dias+' días · '+esc(c.barrio||'sin barrio')+(c.edad!=null?' · '+c.edad+' años':'')+(c.antiguedad!=null?' · libreta '+c.antiguedad:'')+' · '+f(c.ts)+'</div>'+desglose(c.desglose)+'</div>').join('')+'</div>':'')+
@@ -331,24 +382,24 @@ async function enviar(){const t=$('#tx').value.trim();if(!t)return;await api('/c
 function cotizar(){$('#main').innerHTML='<div class="card">'+L('Edad','Edad del conductor. Hace falta: si es joven paga un extra por día.')+'<input id="ce" type="number">'+L('Años de libreta','Antigüedad de la libreta. Hace falta: si es nueva paga un extra por día.')+'<input id="ca" type="number">'+L('Barrio de entrega',HI.barrio)+'<input id="cb">'+
  L('Desde','Día y hora de entrega. Por defecto 11:30.')+'<div class="row" style="margin:0"><input id="cd" type="date" style="flex:2"><input id="cdh" type="time" value="11:30" style="flex:1"></div>'+
  L('Hasta','Día y hora de devolución. Por defecto '+esc(D.ajustes.horaDevolucion||'08:00')+'.')+'<div class="row" style="margin:0"><input id="ch" type="date" style="flex:2"><input id="chh" type="time" value="'+esc(D.ajustes.horaDevolucion||'08:00')+'" style="flex:1"></div>'+
- '<div class="row"><button class="btn" onclick="cot()">Cotizar</button></div></div><div id="cr"></div>'+sec('hist','Últimas cotizaciones','<div id="hist" class="muted">Cargando…</div>');
+ '<div class="row"><button class="btn" onclick="cot()">Calcular precio</button></div></div><div id="cr"></div>'+sec('hist','Últimas cotizaciones','<div id="hist" class="muted">Cargando…</div>');
  const t0=ms(D.ahora.slice(0,10)+'T00:00');$('#cd').value=iso(new Date(t0+864e5));$('#ch').value=iso(new Date(t0+4*864e5));historial()}
 function desglose(c){if(!c)return '';const esp=c.diasEspeciales||0,norm=c.dias-esp;const fila=(a,b)=>'<div class="dsg"><span>'+a+'</span><b>'+b+'</b></div>';
  return '<div class="dsgw">'+fila('Alquiler: '+(norm?norm+' día'+(norm>1?'s':'')+' × '+money(c.precioDia):'')+(esp?(norm?' + ':'')+esp+' día'+(esp>1?'s':'')+' de fiesta × '+money((c.alquiler-norm*c.precioDia)/esp):''),money(c.alquiler))+
- fila('Envío'+(c.envio?(c.envioGratisPosible?' (7+ días, pero el barrio no está en la lista de cerca: Ajustes → Barrios cerca de Pocitos)':''):' (gratis)'),money(c.envio))+(c.recargo?fila('Barrio lejos',money(c.recargo)):'')+
+ fila('Envío'+(c.envio?(c.envioGratisPosible?' (7+ días, pero el barrio no está en la lista de cerca: Más → Ajustes → Barrios cerca de Pocitos)':''):' (gratis)'),money(c.envio))+(c.recargo?fila('Barrio lejos',money(c.recargo)):'')+
  (c.extraJoven?fila('Extra edad / libreta nueva: '+c.dias+' × '+money(c.extraJoven/c.dias),money(c.extraJoven)):'')+
  (c.diasReales<c.dias?'<div class="muted" style="font-size:13px">Usa '+c.diasReales+' día'+(c.diasReales>1?'s':'')+'; se cobra el mínimo de '+c.dias+'.</div>':'')+'</div>'}
 async function historial(){const r=await api('/cotizaciones');const l=r.cotizaciones||[];
- $('#hist').innerHTML=l.length?l.map((c,i)=>'<div class="card" style="cursor:pointer" onclick="repetir('+i+')"><div style="display:flex;justify-content:space-between"><b>'+f(c.desde)+' → '+f(c.hasta)+'</b><b>'+money(c.total)+'</b></div><div class="muted">'+c.dias+' días · '+esc(c.barrio||'sin barrio')+' · '+(c.edad??'?')+' años · libreta '+(c.antiguedad??'?')+' · '+esc(c.quien)+' · '+f(c.ts)+'</div>'+desglose(c.desglose)+'</div>').join(''):'Todavía no hay.';window._hist=l}
+ $('#hist').innerHTML=l.length?l.map((c,i)=>'<div class="card" style="cursor:pointer" onclick="repetir('+i+')"><div style="display:flex;justify-content:space-between"><b>'+f(c.desde)+' → '+f(c.hasta)+'</b><b>'+money(c.total)+'</b></div><div class="muted">'+c.dias+' días · '+esc(c.barrio||'sin barrio')+' · '+(c.edad??'?')+' años · libreta '+(c.antiguedad??'?')+' · '+esc(c.quien)+' · '+f(c.ts)+'</div>'+desglose(c.desglose)+'</div>').join(''):'Todavía no hay cotizaciones. Completá los datos de arriba y tocá Cotizar.';window._hist=l}
 function repetir(i){const c=window._hist[i];$('#ce').value=c.edad??'';$('#ca').value=c.antiguedad??'';$('#cb').value=c.barrio||'';$('#cd').value=c.desde.slice(0,10);$('#cdh').value=c.desde.slice(11,16);$('#ch').value=c.hasta.slice(0,10);$('#chh').value=c.hasta.slice(11,16);scrollTo(0,0)}
 async function cot(){if(!$('#cd').value||!$('#ch').value)return alert('Elegí las dos fechas');
  const r=await api('/cotizar',{method:'POST',body:{edad:$('#ce').value,antiguedad:$('#ca').value,barrio:$('#cb').value,desde:$('#cd').value+'T'+($('#cdh').value||'11:30'),hasta:$('#ch').value+'T'+($('#chh').value||'08:00')}});if(r.error)return;
  $('#cr').innerHTML='<div class="card"><h3>'+money(r.total)+' · '+r.dias+' días</h3>'+(r.aviso?'<div class="alerta">'+esc(r.aviso)+'</div>':'')+desglose(r)+'<div class="pre">'+esc(r.texto)+'</div><div class="row"><button class="btn s" onclick="navigator.clipboard.writeText('+esc(JSON.stringify(r.texto))+')">Copiar</button></div>'+
  r.disponibilidad.map(d=>'<div class="muted">'+esc(d.nombre)+': '+(d.libres.length?'<span class="badge ok">'+d.libres.length+' libre(s)</span>':'<span class="badge bad">ocupado</span>')+'</div>').join('')+'</div>';historial()}
-function verReserva(id){if(CALG)calAmpliar(false);const r=D.reservas.find(x=>x.id===id);if(!r)return alert('No la encuentro; recargá la página.');V='reservas';
+function verReserva(id){if(CALG)calAmpliar(false);const r=D.reservas.find(x=>x.id===id);if(!r)return alert('No la encuentro; recargá la página.');
  const v=(k)=>esc(r[k]??'');
- $('#main').innerHTML='<div class="barra"><button class="btn s" style="margin-left:0" onclick="ver(V)">← Volver</button><button class="btn" onclick="copiarTexto(window._rid)">📋 Reserva para el cliente</button></div>'+tarjeta(r,'')+
- sec('cobrar','💳 Cobrar',cobrar(r))+sec('rpeajes','🛣️ Peajes y km (GPS)',peajesHTML(r))+sec('rpago','💵 Pagos',pagosHTML(r))+
+ $('#main').innerHTML='<div class="barra"><button class="btn s" style="margin-left:0" onclick="ver(V)">← Volver</button><button class="btn s" onclick="copiarTexto(window._rid)">📋 Reserva para el cliente</button></div>'+pasoHTML(r)+tarjeta(r,'')+
+ sec('cobrar','💳 Cobrar',cobrar(r),false)+sec('rpeajes','🛣️ Peajes y km (GPS)',peajesHTML(r),false)+sec('rpago','💵 Pagos',pagosHTML(r),false)+
  sec('reditar','✏️ Editar','<div class="card">'+L('Auto',HI.auto)+'<select id="ea">'+D.autos.map(a=>'<option value="'+a.id+'"'+(a.id===r.auto_id?' selected':'')+'>'+esc(a.nombre)+'</option>').join('')+'</select>'+
  L('Desde',HI.desde)+'<input id="ed" type="datetime-local" value="'+v('inicio')+'">'+L('Hasta',HI.hasta)+'<input id="eh" type="datetime-local" value="'+v('fin')+'">'+
  L('Nombre',HI.nombre)+'<input id="en" value="'+v('nombre')+'">'+L('Teléfonos',HI.tel)+'<textarea id="et" rows="3" placeholder="091 623 937 José&#10;099 123 456 Marta (esposa)">'+esc(r.telefono||r.wa_id||'')+'</textarea>'+
@@ -357,9 +408,28 @@ function verReserva(id){if(CALG)calAmpliar(false);const r=D.reservas.find(x=>x.i
  '<div class="row"><button class="btn" onclick="guardarReserva(window._rid)">Guardar cambios</button><button class="btn s" onclick="copiarTexto(window._rid)">Copiar texto</button></div></div>',false)+
  (ACT.includes(r.estado)?'<div class="row" style="margin:14px 0"><button class="btn r" onclick="cancelarVer(window._rid)">Cancelar reserva</button></div>':'');window._rid=id;window._enChat=true;scrollTo(0,0);cargarQR()}
 async function cancelarVer(id){if(!confirm('¿Cancelar esta reserva y liberar el auto?'))return;await api('/reservas/'+id+'/cancelar',{method:'POST',body:{}});await cargar();ver('reservas')}
-const hr=s=>String(+s.slice(0,2))+':'+s.slice(3,5)+'hr';
+const hr=s=>String(+s.slice(0,2))+(s.slice(3,5)==='00'?'':':'+s.slice(3,5))+'hr';
+// El paso en que está la reserva, con un solo botón grande para lo que hay que hacer ahora.
+function pasoHTML(r){const q="'"+r.id+"'",fal=Math.max(0,debe(r)-(r.pagado||0)),fh=s=>f(s).slice(0,-5)+hr(s.slice(11,16));
+ const B=(t,fn,c)=>'<button class="btn '+(c||'s')+'" onclick="'+fn+'">'+t+'</button>',big=(t,fn)=>'<button class="btn big" onclick="'+fn+'">'+t+'</button>';
+ const card=(tit,sub,lin,main,extra)=>'<div class="card paso"><h3>'+tit+'</h3>'+(sub?'<div class="muted">'+sub+'</div>':'')+(lin?'<div class="pasos">'+lin+'</div>':'')+main+(extra?'<div class="row">'+extra+'</div>':'')+'</div>';
+ const e=r.estado,lado=(a,b)=>'<div><span>'+a+'</span>'+(b||'')+'</div>';
+ if(e==='pendiente_aprobacion')return card('Paso: aprobar la reserva','Revisá los datos y los documentos de abajo.','',big('✅ Aprobar y enviar al cliente','ap('+q+')'),B('Rechazar','rech('+q+')','r'));
+ if(e==='pendiente_docs')return card('Paso: esperando documentos','Falta: '+esc((r.faltan||[]).join('; ')||'documentos'),'',big('✅ Aprobar igual','ap('+q+',1)'),B('Descartar','cancelar('+q+')'));
+ if(e==='pendiente_sena')return card('Paso: esperando la seña','Cuando veas la transferencia, tocá el botón.','',big('💵 Llegó la seña','sena('+q+')'),B('Confirmar sin seña','sinSena('+q+')')+B('Liberar auto','cancelar('+q+')'));
+ if(e==='vencida')return card('La seña venció y el auto se liberó','Si pagó igual, se vuelve a reservar (si el auto sigue libre).','',big('💵 Pagó igual','sena('+q+')'),B('Descartar','cancelar('+q+')'));
+ if(e!=='confirmada')return '';
+ const cob=fal?lado('Falta cobrar <b>'+money(fal)+'</b>',B('💳 Cobrar','irCobrar()','s mini')):lado('✓ Pagó todo');
+ if(D.ahora<r.inicio){const docs=alertas(r)||(r.faltan&&r.faltan.length)?'⚠️ Revisá los documentos':'✓ Documentos';
+  return card('🚗 Entregar el auto · '+fh(r.inicio),esc([auto(r.auto_id),r.direccion,r.barrio].filter(Boolean).join(' · ')),lado(docs)+cob+lado('Reserva para el cliente',B('📋 Ver','copiarTexto('+q+')','s mini')),fal?big('💳 Cobrar '+money(fal),'irCobrar()'):big('📋 Mandar la reserva al cliente','copiarTexto('+q+')'))}
+ const pj=r.peajes_det?lado('✓ Peajes y km: '+(r.peajes?money(r.peajes):'sin peajes'),B('Ver','abrirSec(\\'rpeajes\\')','s mini')):lado('Peajes y km',D.wialon?B('🔎 Buscar','recibir('+q+')','s mini'):'<span class="muted">Conectá el GPS en Más → Ajustes</span>');
+ const lin=pj+cob+lado('Mensaje de gracias',B('💬 Mandar','gracias('+q+')','s mini')),termino=D.ahora>=r.fin||r.fin.slice(0,10)===D.ahora.slice(0,10);
+ const main=!r.peajes_det&&D.wialon?big('🔑 Recibir auto: buscar peajes y km','recibir('+q+')'):fal?big('💳 Cobrar '+money(fal),'irCobrar()'):big('💬 Mandar gracias','gracias('+q+')');
+ return card(termino&&r.peajes_det&&!fal?'✓ Alquiler terminado':'🔑 '+(termino?'Recibir el auto':'En alquiler')+' · devuelve '+fh(r.fin),esc([auto(r.auto_id),r.direccion,r.barrio].filter(Boolean).join(' · ')),lin,main)}
+function gracias(id){const r=D.reservas.find(x=>x.id===id)||{},n=(r.nombre||'').trim().split(' ')[0];
+ mostrarEnvio('Mensaje de gracias (podés cambiarlo)','Hola'+(n?' '+n:'')+', gracias por alquilar con '+(D.ajustes.negocio||'Don Andrés Rent a Car')+'. Esperamos que haya andado todo bien. Cuando necesites un auto de nuevo, escribinos a este número.',true,r.wa_id)}
 function peajesHTML(r){return '<div class="card">'+(r.peajes?'<div style="display:flex;justify-content:space-between;align-items:center"><span>Peajes sumados a <b>Falta cobrar</b></span><b>'+money(r.peajes)+'</b></div>'+(r.peajes_det?'<div class="pre" style="margin-top:6px;font-size:13px">'+esc(r.peajes_det)+'</div>':'')+'<div class="row"><button class="btn s" onclick="irCobrar()">💳 Ir a cobrar</button><button class="btn r" onclick="quitarPeajes(window._rid)">Quitar de lo que falta cobrar</button></div>':'<div class="muted">Busca en el GPS del auto los km recorridos y todas las pasadas por peajes entre el inicio y el fin del contrato, con día, hora, ruta y km.</div>')+
- (D.wialon?'<div class="row"><button class="btn s" onclick="buscarPeajes(window._rid)">🔎 Buscar peajes y km en el GPS</button></div>':'<div class="hint">Para buscar peajes, conectá el GPS en Ajustes → GPS (una sola vez).</div>')+'<div id="pjres"></div></div>'}
+ (D.wialon?'<div class="row"><button class="btn s" onclick="buscarPeajes(window._rid)">🔎 Buscar peajes y km en el GPS</button></div>':'<div class="hint">Para buscar peajes, conectá el GPS en Más → Ajustes → GPS (una sola vez).</div>')+'<div id="pjres"></div></div>'}
 async function buscarPeajes(id){const el=$('#pjres');el.innerHTML='<div class="muted" style="margin-top:8px">Buscando en el GPS… puede tardar unos segundos.</div>';
  let j;try{j=await api('/reservas/'+id+'/peajes')}catch(e){el.innerHTML='';return}if(j.error){el.innerHTML='<div class="alerta">'+esc(j.error)+'</div>';return}
  const P=j.pasadas||[],pr=D.ajustes.precioPeaje||0,tot=P.length*pr;window._pj={id,P,tot,km:j.km,desde:j.desde,hasta:j.hasta};
@@ -367,9 +437,13 @@ async function buscarPeajes(id){const el=$('#pjres');el.innerHTML='<div class="m
  '<div class="muted" style="margin-top:6px">Revisados '+j.peajesConocidos+' peajes de todo el país · '+money(pr)+' cada pasada.</div>'+
  '<div class="hint">El botón de abajo <b>no cobra</b>: suma los peajes a lo que el cliente tiene que pagar (lo ves en Cobrar). El pago lo anotás en Pagos cuando te paga.</div><div class="row"><button class="btn" onclick="guardarPeajes()">'+(P.length?'➕ Sumar '+money(tot)+' a lo que falta cobrar':'💾 Guardar: sin peajes')+'</button>'+(P.length?'<button class="btn s" onclick="textoPeajes()">📋 Detalle para el cliente</button>':'')+'</div>'}
 function detPeajes(){return window._pj.P.map((x,i)=>(i+1)+'. '+f(x.ts).slice(0,-5)+hr(x.ts.slice(11,16))+' – Peaje '+x.peaje+' (Ruta '+x.ruta+' km '+x.km+')').join('\\n')}
-async function guardarPeajes(){const p=window._pj;await api('/reservas/'+p.id+'/peajes',{method:'POST',body:{monto:p.tot,det:detPeajes()+'\\n\\nKm recorridos: '+(p.km!=null?p.km:'-')}});await cargar();verReserva(p.id);if(p.tot)irCobrar()}
-function irCobrar(){const d=document.getElementById('s_cobrar');if(d&&d.classList.contains('hidden'))plegar(document.querySelector('h2[data-s=cobrar]'));document.querySelector('h2[data-s=cobrar]').scrollIntoView({behavior:'smooth'})}
-async function quitarPeajes(id){if(!confirm('¿Sacar los peajes de lo que falta cobrar? Podés volver a buscarlos cuando quieras.'))return;await api('/reservas/'+id+'/peajes',{method:'POST',body:{monto:0,det:''}});await cargar();verReserva(id)}
+async function guardarPeajes(){const p=window._pj,r0=D.reservas.find(x=>x.id===p.id)||{},prev={monto:r0.peajes||0,det:r0.peajes_det||''};await api('/reservas/'+p.id+'/peajes',{method:'POST',body:{monto:p.tot,det:detPeajes()+'\\n\\nKm recorridos: '+(p.km!=null?p.km:'-')}});await cargar();verReserva(p.id);if(p.tot)irCobrar();
+ toast(p.tot?'Peajes sumados a lo que falta cobrar ✓':'Guardado: sin peajes ✓',async()=>{await api('/reservas/'+p.id+'/peajes',{method:'POST',body:prev});await cargar();verReserva(p.id)})}
+function abrirSec(s){const h=document.querySelector('h2[data-s='+s+']'),d=document.getElementById('s_'+s);if(!h)return;if(d&&d.classList.contains('hidden'))plegar(h);h.scrollIntoView({behavior:'smooth'})}
+function irCobrar(){abrirSec('cobrar')}
+function irPagos(){abrirSec('rpago')}
+function recibir(id){abrirSec('rpeajes');buscarPeajes(id)}
+async function quitarPeajes(id){const r0=D.reservas.find(x=>x.id===id)||{},prev={monto:r0.peajes||0,det:r0.peajes_det||''};await api('/reservas/'+id+'/peajes',{method:'POST',body:{monto:0,det:''}});await cargar();verReserva(id);toast('Peajes quitados',async()=>{await api('/reservas/'+id+'/peajes',{method:'POST',body:prev});await cargar();verReserva(id)})}
 function textoPeajes(){const p=window._pj,r=D.reservas.find(x=>x.id===p.id)||{},w=String(r.wa_id||'').replace(/\\D/g,''),pr=D.ajustes.precioPeaje||0;
  window._txr='Hola'+(r.nombre?' '+r.nombre.split(' ')[0]:'')+', estos son los peajes que registró el GPS del auto durante el alquiler:\\n\\n'+detPeajes()+'\\n\\nKm recorridos: '+(p.km!=null?p.km.toLocaleString('es-UY'):'-')+' (del '+f(p.desde).slice(0,-5)+hr(p.desde.slice(11,16))+' al '+f(p.hasta).slice(0,-5)+hr(p.hasta.slice(11,16))+')\\nTotal peajes: '+p.P.length+' pasada'+(p.P.length>1?'s':'')+' × '+money(pr)+' = *'+money(p.tot)+'*\\nSe pagan con la devolución, en efectivo o por transferencia.';
  modal('<h3>Peajes para el cliente</h3><textarea id="txr" rows="14" style="width:100%">'+esc(window._txr)+'</textarea><div class="row"><button class="btn s" onclick="copiarTxr()">📋 Copiar</button>'+(w?'<a class="btn" style="text-align:center;text-decoration:none" target="_blank" href="https://wa.me/'+w+'?text='+encodeURIComponent(window._txr)+'">💬 Abrir WhatsApp</a>':'')+'</div>')}
@@ -382,12 +456,12 @@ function pagosHTML(r){const P=r.pagos||[],falta=Math.max(0,debe(r)-(r.pagado||0)
  L('Recargo incluido','Lo que le cobraste de más (comisión y cuotas de Mercado Pago). No cuenta para el precio de la reserva; en Cuentas va aparte. Con Mercado Pago se calcula solo (10%); cambialo si cobraste otro.')+'<input id="pgr" type="number" placeholder="0" oninput="this.dataset.mano=1">'+L('Nota')+'<input id="pgn" placeholder="Ej: seña, en la entrega, 3 cuotas">'+
  '<div class="row"><button class="btn" onclick="agregarPago(window._rid)">Agregar pago</button>'+(falta?'<button class="btn s" onclick="$(\\'#pgm\\').value='+falta+';sugerirRecargo(1)">Lo que falta ('+money(falta)+')</button>':'')+'</div></div>'}
 function sugerirRecargo(){const e=$('#pgr');if(e.dataset.mano)return;const m=+$('#pgm').value||0;e.value=$('#pgmed').value==='Mercado Pago'&&m?Math.round(m-m/1.1):''}
-async function agregarPago(id){const r=await api('/reservas/'+id+'/pagos',{method:'POST',body:{monto:$('#pgm').value,medio:$('#pgmed').value,recargo:$('#pgr').value||0,nota:$('#pgn').value}});if(r.ok){await cargar();verReserva(id)}else alert(r.error||'No se pudo guardar')}
-async function quitarPago(pid){if(!confirm('¿Quitar este pago?'))return;const r=await api('/pagos/'+pid,{method:'DELETE'});if(r.ok){await cargar();verReserva(window._rid)}else alert(r.error||'No se pudo')}
+async function agregarPago(id){const r=await api('/reservas/'+id+'/pagos',{method:'POST',body:{monto:$('#pgm').value,medio:$('#pgmed').value,recargo:$('#pgr').value||0,nota:$('#pgn').value}});if(r.ok){await cargar();verReserva(id);toast('Pago guardado ✓',r.id?async()=>{await api('/pagos/'+r.id,{method:'DELETE'});await cargar();verReserva(id)}:null)}else alert(r.error||'No se pudo guardar')}
+async function quitarPago(pid){if(!confirm('¿Quitar este pago?'))return;const r=await api('/pagos/'+pid,{method:'DELETE'});if(r.ok){await cargar();verReserva(window._rid);toast('Pago quitado')}else alert(r.error||'No se pudo')}
 function pagoTodo(id){const r=D.reservas.find(x=>x.id===id);$('#pm').value=r.total;guardarPago(id)}
 async function guardarPago(id){const r=await api('/reservas/'+id+'/pago',{method:'POST',body:{monto:$('#pm').value||0,nota:$('#pn').value}});if(r.ok){await cargar();verReserva(id)}else alert(r.error||'No se pudo guardar')}
 async function guardarReserva(id){const g=i=>$('#'+i).value;const r=await api('/reservas/'+id,{method:'PUT',body:{auto_id:g('ea'),inicio:g('ed'),fin:g('eh'),nombre:g('en'),telefono:g('et'),direccion:g('edir'),barrio:g('eb'),total:g('etot'),notas:g('eno'),edad:g('eed'),libreta:libData('e'),sena:g('esen')}});
- if(r.ok){alert('Guardado: '+money(r.reserva.total));await cargar();verReserva(id)}}
+ if(r.ok){toast('Cambios guardados ✓ '+money(r.reserva.total));await cargar();verReserva(id)}}
 function ajustes(){const a=D.ajustes;$('#main').innerHTML=(D.copiloto?'':'<div class="card"><h3>Asistente</h3><div class="row"><button class="btn '+(a.botActivo?'r':'')+'" onclick="guardar({botActivo:'+(!a.botActivo)+'})">'+(a.botActivo?'Apagar asistente':'Encender asistente')+'</button></div></div>')+
  sec('aj1','Seña, extras y horarios','<div class="card">'+L('Monto de la seña','Lo que se pide para confirmar la reserva, con la solicitud de pago de WhatsApp.')+'<input id="b1" type="number" value="'+a.sena+'">'+L('Horas para pagar la seña','Cuentan desde que enviás la reserva. Si no paga en ese plazo, el auto se libera solo.')+'<input id="b4" type="number" value="'+a.horasParaSena+'">'+
  L('Extra por día (joven o libreta nueva)','Se suma por cada día cobrado si el conductor es menor de la edad de abajo o tiene menos años de libreta.')+'<input id="b2" type="number" value="'+a.extraJovenPorDia+'">'+L('Edad desde la que no se cobra el extra')+'<input id="b3" type="number" value="'+a.edadSinExtra+'">'+L('Años de libreta desde los que no se cobra el extra')+'<input id="b8" type="number" value="'+a.antiguedadSinExtra+'">'+
@@ -430,22 +504,23 @@ async function calcCuentas(){const d1=$('#cd1').value,d2=$('#cd2').value;if(!d1|
  sec('cdet','Reservas del período ('+r.filas.length+')',r.filas.length?'<div class="card" style="padding:4px 14px">'+r.filas.map(x=>'<div class="fila" onclick="verReserva(\\''+x.id+'\\')"><span style="flex:1;min-width:0"><b>'+esc(x.nombre||'')+'</b><br><span class="muted">'+esc(x.auto)+' · '+f(x.inicio)+' · '+x.dias+' días'+(x.pago_nota?' · '+esc(x.pago_nota):'')+'</span></span><span style="text-align:right"><b>'+money(x.total)+'</b><br><span class="muted">'+(x.pagado>=x.total?'pagado':'cobrado '+money(x.pagado))+'</span></span></div>').join('')+'</div>':'<div class="muted">No hay reservas en estas fechas.</div>',false)+
  sec('cpag','Pagos recibidos ('+(r.pagos||[]).length+')',(r.pagos||[]).length?'<div class="card" style="padding:4px 14px">'+r.pagos.map(x=>'<div class="fila" onclick="verReserva(\\''+x.reserva_id+'\\')"><span style="flex:1;min-width:0"><b>'+esc(x.nombre||'')+'</b><br><span class="muted">'+f(x.fecha)+(x.medio?' · '+esc(x.medio):'')+(x.recargo?' · recargo '+money(x.recargo):'')+(x.nota?' · '+esc(x.nota):'')+' · entrega '+f(x.inicio||'')+'</span></span><b style="color:'+(x.monto<0?'var(--warn)':'var(--ok)')+'">'+money(x.monto)+'</b></div>').join('')+'</div>':'<div class="muted">No entró plata en estas fechas.</div>',false)}
 function copiarCuentas(){const r=window._cu,t=r.totales;const tx='Cuentas '+r.desde+' a '+r.hasta+'\\n'+t.reservas+' reservas · '+t.dias+' días\\nFacturado: '+money(t.total)+'\\nCobrado: '+money(t.cobrado)+'\\nFalta cobrar: '+money(t.falta)+'\\n\\n'+CONC.filter(c=>c[0]!=='ajustes'||t.ajustes).map(c=>c[1]+': '+money(t[c[0]])).join('\\n');
- navigator.clipboard.writeText(tx).then(()=>alert('Copiado'),()=>prompt('Resumen:',tx))}
+ navigator.clipboard.writeText(tx).then(()=>toast('Copiado ✓'),()=>prompt('Resumen:',tx))}
 function csvCuentas(){const r=window._cu;const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
  const filas=[['Cliente','Auto','Entrega','Devolución','Días','Barrio','Alquiler','Envío','Envío lejos','Extra joven/libreta','Ajuste','Total','Cobrado','Pago','Estado']].concat(r.filas.map(x=>[x.nombre,x.auto,x.inicio.replace('T',' '),x.fin.replace('T',' '),x.dias,x.barrio,x.alquiler,x.envio,x.lejos,x.extra,x.ajuste,x.total,x.pagado,x.pago_nota,x.estado]));
  const csv='\\ufeff'+filas.map(l=>l.map(q).join(';')).join('\\r\\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='cuentas_'+r.desde+'_'+r.hasta+'.csv';a.click()}
-function copiarCal(){navigator.clipboard.writeText(D.calUrl);alert('Copiado')}
-async function subirQR(input){const f=input.files[0];if(!f)return;const r=await fetch(B+'/api/pago/qr',{method:'POST',headers:{authorization:'Bearer '+K,'x-mime':f.type||'image/jpeg'},body:f}).then(x=>x.json());if(r.error)return alert(r.error);window._qr=null;alert('QR guardado.');input.value=''}
-async function guardar(o){await api('/ajustes',{method:'PUT',body:o});await cargar();ver('ajustes')}
+function copiarCal(){navigator.clipboard.writeText(D.calUrl);toast('Copiado ✓')}
+async function subirQR(input){const f=input.files[0];if(!f)return;const r=await fetch(B+'/api/pago/qr',{method:'POST',headers:{authorization:'Bearer '+K,'x-mime':f.type||'image/jpeg'},body:f}).then(x=>x.json());if(r.error)return alert(r.error);window._qr=null;toast('QR guardado ✓');input.value=''}
+async function guardar(o){const prev={};Object.keys(o).forEach(k=>prev[k]=D.ajustes[k]??null);const y=scrollY;await api('/ajustes',{method:'PUT',body:o});await cargar();ver('ajustes');scrollTo(0,y);
+ toast('Guardado ✓',async()=>{await api('/ajustes',{method:'PUT',body:prev});await cargar();ver('ajustes')})}
 function guardarForm(){const n=i=>{const v=document.getElementById(i).value;return v===''?null:Number(v)};
  guardar({precioDia:n('a1'),precioPeaje:n('a1p'),envio:n('a2'),minDias:n('a3'),diasEnvioGratis:n('a4'),edadMinima:n('a5'),antiguedadMinimaAnios:n('a6'),infoExtra:$('#a7').value,plantillaReserva:$('#a8').value})}
 function guardarSena(){const n=i=>Number(document.getElementById(i).value);
  guardar({horaDevolucion:$('#b9').value||'08:00',horaDevolucionMax:$('#b10').value||'09:00',sena:n('b1'),extraJovenPorDia:n('b2'),edadSinExtra:n('b3'),antiguedadSinExtra:n('b8'),horasParaSena:n('b4'),barriosCerca:$('#b5').value.split(',').map(x=>x.trim()).filter(Boolean),minDiasFiestas:n('b6'),nombreHumano:$('#b7').value.trim()||'Andrés',telefono:$('#b11').value.trim()})}
 function guardarJson(){try{guardar(JSON.parse($('#aj').value))}catch(e){alert('JSON inválido: '+e.message)}}
 const altoHead=()=>{const h=document.querySelector('header');if(h)document.documentElement.style.setProperty('--hh',h.offsetHeight+'px')};altoHead();addEventListener('resize',altoHead);
-document.querySelectorAll('nav button[data-v]').forEach(b=>b.onclick=()=>{V=b.dataset.v;window._enChat=false;cargar()});
+document.querySelectorAll('nav button[data-v]').forEach(b=>b.onclick=()=>{V=subDe(b.dataset.v);window._enChat=false;cargar()});
 document.addEventListener('input',e=>{if(e.target.closest&&e.target.closest('#main'))window._sucio=true});
-const refrescar=async()=>{if(window._sucio||window._enChat||!['aprobar','reservas','atender'].includes(V))return;
+const refrescar=async()=>{if(window._sucio||window._enChat||!['hoy','aprobar','reservas','atender'].includes(V))return;
  // Lo escrito en los campos y la posición de la pantalla se conservan al refrescar.
  const campos=[...document.querySelectorAll('#main input[id],#main textarea[id],#main select[id]')].filter(e=>e.type!=='file').map(e=>[e.id,e.value]),y=scrollY;
  await cargar();for(const [id,v] of campos){const e=document.getElementById(id);if(e&&v!=='')e.value=v}scrollTo(0,y)};
