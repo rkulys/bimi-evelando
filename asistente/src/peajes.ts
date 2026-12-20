@@ -101,15 +101,20 @@ export async function peajesDe(env: Env, autoId: string, inicio: string, fin: st
   try {
     const todas: Pasada[] = [];
     let km: number | null = null;
+    let leidos = 0, ultimoError: Error | null = null;
     for (const u of unidades) {
-      const m = await llamar<{ messages: { t: number; pos?: { x: number; y: number; s?: number } | null }[] }>('messages/load_interval',
-        { itemId: u, timeFrom: desde, timeTo: hasta, flags: 1, flagsMask: 0xff01, loadCount: 0xffffffff }, eid);
+      let m: { messages: { t: number; pos?: { x: number; y: number; s?: number } | null }[] };
+      // Si el usuario conectado no ve uno de los GPS del auto, se sigue con el otro.
+      try { m = await llamar('messages/load_interval', { itemId: u, timeFrom: desde, timeTo: hasta, flags: 1, flagsMask: 0xff01, loadCount: 0xffffffff }, eid); }
+      catch (e) { ultimoError = e as Error; continue; }
+      leidos++;
       const pts = m.messages.filter((x) => x.pos).map((x) => ({ t: x.t, lat: x.pos!.y, lon: x.pos!.x, v: x.pos!.s }));
       todas.push(...detectarPasadas(pts, peajes));
       // Km: del primer GPS del auto que tenga datos (si tiene dos, el segundo es respaldo).
       if (km === null && pts.length > 1) km = kmRecorridos(pts);
       await llamar('messages/unload', {}, eid).catch(() => {});
     }
+    if (!leidos && ultimoError) throw ultimoError;
     // Si el auto tiene dos GPS, la misma pasada aparece dos veces: se junta.
     todas.sort((a, b) => a.t - b.t);
     const pasadas = todas.filter((p, i) => !todas.slice(0, i).some((q) => q.peaje === p.peaje && Math.abs(q.t - p.t) < 20 * 60));
