@@ -161,3 +161,25 @@ describe('texto con seña pagada', () => {
     expect(t).not.toMatch(/\n\n\n/);
   });
 });
+
+import { detectarPasadas } from '../src/peajes';
+describe('peajes por GPS', () => {
+  const P = [{ nombre: 'Pando', ruta: 'Interbalnearia', km: '45', lat: -34.78482, lon: -55.88853, radio: 150 },
+    { nombre: 'Soca', ruta: 'Interbalnearia', km: '50,5', lat: -34.67226, lon: -55.76555, radio: 150 }];
+  // Ida hacia el este por la Interbalnearia a ~100 km/h, un punto por minuto, y vuelta 3 horas después.
+  const ida = Array.from({ length: 12 }, (_, i) => ({ t: 1000 + i * 60, lat: -34.7849, lon: -55.95 + i * 0.011 }));
+  const vuelta = ida.map((p, i) => ({ ...p, t: 1000 + 3 * 3600 + i * 60, lon: -55.829 - i * 0.011 }));
+  it('cuenta la pasada aunque el GPS no mande un punto justo en la cabina', () => {
+    const r = detectarPasadas(ida, P);
+    expect(r.map((x) => x.peaje)).toEqual(['Pando']);
+  });
+  it('ida y vuelta son dos pasadas; puntos repetidos no duplican', () => {
+    expect(detectarPasadas([...ida, ...vuelta, ...ida], P)).toHaveLength(2);
+  });
+  it('un salto largo del GPS no inventa una pasada', () => {
+    expect(detectarPasadas([{ t: 0, lat: -34.7849, lon: -56.1 }, { t: 600, lat: -34.7849, lon: -55.6 }], P)).toHaveLength(0);
+  });
+  it('lejos de los peajes no cuenta nada', () => {
+    expect(detectarPasadas(ida.map((p) => ({ ...p, lat: -34.9 })), P)).toHaveLength(0);
+  });
+});

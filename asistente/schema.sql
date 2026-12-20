@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS reservas (
   inicio TEXT NOT NULL, fin TEXT NOT NULL, dias INTEGER, total INTEGER, recargo INTEGER DEFAULT 0,
   ubicacion TEXT, estado TEXT NOT NULL, notas TEXT DEFAULT '', vence TEXT, origen TEXT DEFAULT 'bot',
   creado TEXT, actualizado TEXT, pagado INTEGER DEFAULT 0, pago_nota TEXT DEFAULT '',
-  libreta TEXT DEFAULT '{}', sena INTEGER
+  libreta TEXT DEFAULT '{}', sena INTEGER, peajes INTEGER DEFAULT 0, peajes_det TEXT DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS reservas_auto ON reservas(auto_id, inicio);
 CREATE INDEX IF NOT EXISTS reservas_wa ON reservas(wa_id);
