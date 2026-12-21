@@ -46,6 +46,7 @@ h2.sec .tg{display:inline-flex;align-items:center;justify-content:center;width:2
 .cal .bg{border-left:1px solid #eee}
 .cal i{display:flex;align-items:center;font-style:normal;z-index:2;height:20px;border-radius:5px;color:#fff;font-size:11px;padding:0 4px;overflow:hidden;text-overflow:ellipsis;justify-content:flex-start;cursor:pointer;margin:0 1px}
 .cal i.c{background:#2fa463}.cal i.p{background:#f0a531}
+.cal .cm{justify-content:flex-start;font-weight:700;font-size:12px;color:#1a63d6;text-transform:uppercase;letter-spacing:.04em;border-left:2px solid #1a63d6;padding-left:5px;overflow:hidden}
 .calnav{display:flex;gap:6px;align-items:center;margin:0 0 8px}
 #calfull{position:fixed;inset:0;z-index:50;background:var(--bg,#f4f4f2);padding:14px 18px;overflow:auto}#calfull .cal{font-size:13px;row-gap:5px}#calfull .cal i{height:26px;font-size:13px}#calfull .cal .cl{font-size:13px}.calnav .btn{padding:6px 12px}
 .libres{display:flex;flex-wrap:wrap;gap:6px}.libres span{background:#f7f7f4;border:1px solid var(--line);border-radius:99px;padding:5px 10px;font-size:13px}
@@ -97,7 +98,8 @@ body.nolog nav,body.nolog .hbtn{display:none}.salir{display:none}
 const B="";const $=s=>document.querySelector(s);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>(n<0?'-':'')+'$'+Math.abs(Math.round(n||0)).toLocaleString('es-UY').replace(/,/g,'.');
 const pj=(s,o)=>{if(!s)return o;try{return JSON.parse(s)??o}catch(e){return o}};
-const DIAS=['dom','lun','mar','mié','jue','vie','sáb'];
+const DIAS=['dom','lun','mar','mié','jue','vie','sáb'];const MESES=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+const fMes=d=>{const x=new Date(d+'T00:00:00Z');return DIAS[x.getUTCDay()]+' '+x.getUTCDate()+' '+MESES[x.getUTCMonth()].slice(0,3).toLowerCase()};
 const f=s=>{if(!s)return'';const d=new Date(s.slice(0,16)+':00Z');return DIAS[d.getUTCDay()]+' '+d.getUTCDate()+'/'+(d.getUTCMonth()+1)+' '+s.slice(11,16)};
 // Vuelta de Wialon después de conectar: trae el token en la dirección; se guarda y se borra de la barra.
 window._wtok=new URLSearchParams(location.search).get('access_token');if(window._wtok)history.replaceState(null,'',B+'/panel');
@@ -285,15 +287,17 @@ function calendario(){const hoy=D.ahora.slice(0,10),t0=ms(hoy+'T00:00')+CALO*864
  const cls=d=>{const w=new Date(d+'T00:00:00Z').getUTCDay();return (d===hoy?' hoy':'')+(w%6===0?' fin':'')};
  const fila=(row,lab,f)=>'<div class="cl" style="grid-row:'+row+';grid-column:1">'+lab+'</div>'+dias.map((d,i)=>'<div class="'+cls(d).trim()+'" style="grid-row:'+row+';grid-column:'+(2+2*i)+' / span 2">'+f(d)+'</div>').join('');
  const num=n=>'<span class="'+(n?'nn':'nz')+'">'+(n||'·')+'</span>';
- let h='<div class="cl" style="grid-row:1;grid-column:1"></div>'+dias.map((d,i)=>{const x=new Date(d+'T00:00:00Z');return '<div class="ch'+cls(d)+'" style="grid-row:1;grid-column:'+(2+2*i)+' / span 2">'+DIAS[x.getUTCDay()]+'<b>'+x.getUTCDate()+'</b></div>'}).join('');
- h+=fila(2,'Libres',d=>{const n=D.autos.filter(a=>!rs.some(r=>r.auto_id===a.id&&ocupa(r,d))).length;return '<span class="'+(n?'nn':'n0')+'">'+n+'</span>'});
- h+=fila(3,'🚗 Entregas',d=>num(rs.filter(r=>r.inicio.slice(0,10)===d).length));
- h+=fila(4,'🔑 Devol.',d=>num(rs.filter(r=>r.fin.slice(0,10)===d).length));
- D.autos.forEach((a,k)=>{const row=5+k;h+=fila(row,esc(a.nombre),()=>'');
+ let h='<div class="cl" style="grid-row:1;grid-column:1"></div><div class="cl" style="grid-row:2;grid-column:1"></div>';
+ for(let i=0;i<N;){const m=dias[i].slice(0,7);let j=i;while(j<N&&dias[j].slice(0,7)===m)j++;h+='<div class="cm" style="grid-row:1;grid-column:'+(2+2*i)+' / '+(2+2*j)+'">'+(j-i>=3?MESES[+m.slice(5,7)-1]+' '+m.slice(0,4):MESES[+m.slice(5,7)-1].slice(0,3))+'</div>';i=j}
+ h+=dias.map((d,i)=>{const x=new Date(d+'T00:00:00Z');return '<div class="ch'+cls(d)+'" style="grid-row:2;grid-column:'+(2+2*i)+' / span 2">'+DIAS[x.getUTCDay()]+'<b>'+x.getUTCDate()+'</b></div>'}).join('');
+ h+=fila(3,'Libres',d=>{const n=D.autos.filter(a=>!rs.some(r=>r.auto_id===a.id&&ocupa(r,d))).length;return '<span class="'+(n?'nn':'n0')+'">'+n+'</span>'});
+ h+=fila(4,'🚗 Entregas',d=>num(rs.filter(r=>r.inicio.slice(0,10)===d).length));
+ h+=fila(5,'🔑 Devol.',d=>num(rs.filter(r=>r.fin.slice(0,10)===d).length));
+ D.autos.forEach((a,k)=>{const row=6+k;h+=fila(row,esc(a.nombre),()=>'');
   rs.filter(r=>r.auto_id===a.id&&r.inicio.slice(0,10)<=ultimo&&r.fin.slice(0,10)>=dias[0]).forEach(r=>{const c1=col(r.inicio,false),c2=Math.max(c1+1,col(r.fin,true));
    h+='<i class="'+(r.estado==='confirmada'?'c':'p')+'" style="grid-row:'+row+';grid-column:'+c1+' / '+c2+'" title="'+esc((r.nombre||r.wa_id)+' · '+f(r.inicio)+' → '+f(r.fin))+'" onclick="verReserva(\\''+r.id+'\\')">'+esc((r.nombre||r.wa_id||'').split(' ')[0])+'</i>'})});
  const desde=new Date(t0).toISOString().slice(0,10);
- return '<div class="calnav"><button class="btn s" onclick="calMover(-7)">◀</button><button class="btn s" onclick="calMover(0)">Hoy</button><button class="btn s" onclick="calMover(7)">▶</button><span class="muted" style="flex:1">'+nomDia(desde)+' → '+nomDia(ultimo)+'</span><select onchange="calDias(this.value)" style="width:auto"><option value="14"'+(N===14?' selected':'')+'>14 días</option><option value="30"'+(N===30?' selected':'')+'>30 días</option><option value="60"'+(N===60?' selected':'')+'>60 días</option></select>'+(CALG?'<button class="btn" onclick="calAmpliar(false)">✕ Cerrar</button>':'<button class="btn s" title="Ver el calendario en toda la pantalla" onclick="calAmpliar(true)">⛶ Ampliar</button>')+'</div>'+
+ return '<div class="calnav"><button class="btn s" onclick="calMover(-7)">◀</button><button class="btn s" onclick="calMover(0)">Hoy</button><button class="btn s" onclick="calMover(7)">▶</button><span class="muted" style="flex:1">'+fMes(desde)+' → '+fMes(ultimo)+'</span><select onchange="calDias(this.value)" style="width:auto"><option value="14"'+(N===14?' selected':'')+'>14 días</option><option value="30"'+(N===30?' selected':'')+'>30 días</option><option value="60"'+(N===60?' selected':'')+'>60 días</option></select>'+(CALG?'<button class="btn" onclick="calAmpliar(false)">✕ Cerrar</button>':'<button class="btn s" title="Ver el calendario en toda la pantalla" onclick="calAmpliar(true)">⛶ Ampliar</button>')+'</div>'+
   '<div class="cal" style="grid-template-columns:'+(CALG?140:88)+'px repeat('+(2*N)+',minmax(17px,1fr))">'+h+'</div>'+
   '<div class="ley" style="margin:6px 4px 0"><b style="background:#2fa463;margin-left:0"></b>confirmada<b style="background:#f0a531"></b>pendiente · Libres = autos sin alquiler ese día (el de devolución cuenta libre) · tocá una barra para abrirla</div>'}
 function reservas(){const cmp=(a,b)=>a[ORD].localeCompare(b[ORD]);
