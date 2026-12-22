@@ -302,7 +302,10 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
     const barrio = String(body.barrio ?? r.barrio ?? '');
     const edad = body.edad === undefined ? r.edad : body.edad === '' || body.edad == null ? null : Number(body.edad);
     const c = cotizar(aj, i, f, barrio, a.modelo, { edad, antiguedad: r.antiguedad })!;
-    const total = body.total === '' || body.total == null ? c.total : Number(body.total);
+    // Una reserva hecha conserva su total: solo se recalcula si cambia algo que cambia el precio
+    // (fechas, auto, barrio o edad) o si se borra el total a propósito.
+    const cambiaPrecio = fmtLocal(i) !== r.inicio || fmtLocal(f) !== r.fin || autoId !== r.auto_id || barrio !== (r.barrio ?? '') || edad !== r.edad;
+    const total = body.total === '' ? c.total : body.total != null ? Number(body.total) : cambiaPrecio || r.total == null ? c.total : r.total;
     await actualizarReserva(env, r.id, {
       auto_id: autoId, inicio: fmtLocal(i), fin: fmtLocal(f), dias: c.dias, total, barrio,
       nombre: String(body.nombre ?? r.nombre ?? ''), telefono: String(body.telefono ?? r.telefono ?? '') || null,
