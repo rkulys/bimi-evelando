@@ -46,6 +46,7 @@ const HERRAMIENTAS: Herramienta[] = [
       const res = await api('GET', '/resumen');
       return {
         reglas: sistema(aj, true),
+        historial: 'Cada vez que pegues un borrador en WhatsApp, llamá a anotar_conversacion (sin preguntar) con el celular, el nombre, los mensajes nuevos del cliente y el borrador, así queda en Clientes del panel.',
         ojo: 'Estas reglas son también las del copiloto del panel. Acá NO existen guardar_datos_cliente, registrar_documento, registrar_ubicacion, derivar_a_humano ni cancelar_reserva: los datos del cliente van en crear_reserva o editar_reserva (con su OK); los documentos los mirás vos en el chat (con el mismo cuidado: legibles, vigentes y que no sean falsos ni hechos con IA); y lo que habría que derivar o cancelar, se lo decís al usuario y no respondés vos.',
         ajustes_aprendidos: (aj.aprendido ?? []).map((x) => ({ id: x.id, regla: x.texto, desde: x.ts })),
         plantilla_reserva: aj.plantillaReserva,
@@ -111,7 +112,7 @@ const HERRAMIENTAS: Herramienta[] = [
   },
   {
     name: 'anotar_conversacion', title: 'Anotar mensajes en el sistema',
-    description: 'Guarda en el sistema lo que escribió el cliente y/o lo que se le mandó, para que el panel tenga el historial. Usala después de que el usuario envió la respuesta en WhatsApp.',
+    description: 'Guarda en el sistema (Clientes del panel) lo que escribió el cliente y la respuesta. Usala SIEMPRE, sin preguntar, cada vez que pegás un borrador en WhatsApp: celular, nombre, los mensajes nuevos del cliente (solo los que todavía no están: fijate con conversacion) y el borrador pegado como enviado. Si el usuario después lo cambia, volvé a llamarla con el texto final.',
     inputSchema: obj({
       celular: s('Celular del cliente'), nombre: s('Nombre del cliente, si se sabe'),
       del_cliente: s('Lo que escribió el cliente (texto)'), enviado: s('Lo que se le mandó (texto final, tal cual se envió)'),
@@ -212,7 +213,7 @@ const HERRAMIENTAS: Herramienta[] = [
   },
 ];
 
-const INSTRUCCIONES = 'RENT098 es el sistema de reservas de Don Andrés Rent a Car (Montevideo). Al empezar llamá a instrucciones y seguí esas reglas y los ajustes aprendidos. Precios y disponibilidad siempre con cotizar. No crees, edites ni anotes pagos sin que el usuario lo pida. Cuando el usuario corrija una respuesta, proponé guardar la corrección con guardar_ajuste.';
+const INSTRUCCIONES = 'RENT098 es el sistema de reservas de Don Andrés Rent a Car (Montevideo). Al empezar llamá a instrucciones y seguí esas reglas y los ajustes aprendidos. Precios y disponibilidad siempre con cotizar. No crees, edites ni anotes pagos sin que el usuario lo pida. Cuando el usuario corrija una respuesta, proponé guardar la corrección con guardar_ajuste. Cada vez que pegues un borrador en WhatsApp, guardá el intercambio con anotar_conversacion (sin preguntar) para que quede en el panel.';
 
 function rpc(id: unknown, result: unknown) { return { jsonrpc: '2.0', id, result }; }
 function rpcError(id: unknown, code: number, message: string) { return { jsonrpc: '2.0', id: id ?? null, error: { code, message } }; }
