@@ -29,7 +29,7 @@ description: "Atender los WhatsApp de Don Andrés Rent a Car en WhatsApp Web con
 ## Guardar en el sistema (solo con OK de Ricardo)
 - Crear o editar reservas, anotar pagos o señas: mostrar primero los datos exactos y guardar recién cuando Ricardo dice que sí.
 - La seña la verifica Ricardo a mano con el comprobante. Anotarla solo cuando él lo confirma.
-- Una vez enviado, se puede guardar el intercambio con `anotar_conversacion` para que el panel tenga el historial.
+- Cada vez que pegues un borrador, guardá el intercambio con `anotar_conversacion` sin preguntar (mensajes nuevos del cliente + el borrador), así queda en Clientes del panel.
 - Para el texto de una reserva aprobada, usar `texto_reserva`: ya trae la plantilla y la firma.
 
 ## Aprender de cada corrección
