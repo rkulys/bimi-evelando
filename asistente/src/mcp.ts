@@ -36,6 +36,53 @@ function resumenReserva(r: Record<string, unknown>) {
   return { id, nombre, celular: wa_id, telefonos: telefono, auto: auto_id, entrega: inicio, devolucion: fin, dias, total, peajes, pagado, falta_cobrar: Math.max(0, debe - Number(pagado || 0)), estado, direccion, barrio, edad, antiguedad_libreta: antiguedad, sena, pagos: pago_nota, notas };
 }
 
+/** Guarda un mensaje si no está ya (mismo cliente, quién y texto). Devuelve 1 si lo guardó. */
+export async function guardarMensaje(env: Env, w: string, quien: string, texto: string, ts?: string): Promise<number> {
+  const t = texto.trim().slice(0, 4000);
+  if (!t) return 0;
+  if (await env.DB.prepare(`SELECT 1 FROM mensajes WHERE wa_id=?1 AND quien=?2 AND texto=?3 LIMIT 1`).bind(w, quien, t).first()) return 0;
+  await env.DB.prepare(`INSERT INTO mensajes (wa_id, quien, texto, ts) VALUES (?1, ?2, ?3, ?4)`)
+    .bind(w, quien, t, ts && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(ts) ? ts.slice(0, 16) : ahoraTxt()).run();
+  return 1;
+}
+
+/** Pasa un audio a texto con Workers AI (Whisper). */
+export async function transcribir(env: Env, bytes: ArrayBuffer): Promise<string> {
+  if (!env.AI) throw new Error('El transcriptor no está activado en el sistema.');
+  const u8 = new Uint8Array(bytes);
+  let bin = '';
+  for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode(...u8.subarray(i, i + 0x8000));
+  const r = await env.AI.run('@cf/openai/whisper-large-v3-turbo', {
+    audio: btoa(bin), language: 'es', vad_filter: true,
+    initial_prompt: 'Audio de WhatsApp de un cliente o del dueño de una rentadora de autos en Montevideo, Uruguay. Habla de fechas, precios en pesos, barrios, la seña y los autos (Joy, Alto).',
+  }) as { text?: string };
+  return String(r?.text ?? '').trim();
+}
+
+/** Atiende POST /mcp/<token>/audio: transcribe y, si viene el celular, lo guarda en el historial. */
+export async function servirAudio(req: Request, env: Env, url: URL): Promise<Response> {
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type', 'access-control-allow-methods': 'POST, OPTIONS', 'cache-control': 'no-store' };
+  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+  if (req.method !== 'POST') return new Response('Método no permitido', { status: 405, headers: cors });
+  const bytes = await req.arrayBuffer();
+  if (bytes.byteLength < 200) return Response.json({ error: 'El audio llegó vacío.' }, { status: 400, headers: cors });
+  if (bytes.byteLength > 20_000_000) return Response.json({ error: 'El audio es muy largo.' }, { status: 400, headers: cors });
+  try {
+    const texto = await transcribir(env, bytes);
+    let guardado = 0;
+    const w = waDe(url.searchParams.get('wa'));
+    if (w.length >= 8 && texto) {
+      const quien = url.searchParams.get('de') === 'andres' ? 'duena' : 'cliente';
+      await tocarChat(env, w, url.searchParams.get('nombre'));
+      guardado = await guardarMensaje(env, w, quien, `🎤 ${texto}`, url.searchParams.get('fecha') ?? undefined);
+      if (url.searchParams.get('fecha')) await env.DB.prepare(`UPDATE chats SET ultimo=COALESCE((SELECT MAX(ts) FROM mensajes WHERE wa_id=?1), ultimo) WHERE wa_id=?1`).bind(w).run();
+    }
+    return Response.json({ ok: true, texto: texto || '(no se entiende nada en el audio)', guardado }, { headers: cors });
+  } catch (e) {
+    return Response.json({ error: (e as Error).message }, { status: 500, headers: cors });
+  }
+}
+
 const HERRAMIENTAS: Herramienta[] = [
   {
     name: 'instrucciones', title: 'Reglas del negocio',
@@ -122,12 +169,7 @@ const HERRAMIENTAS: Herramienta[] = [
     run: async (a, env) => {
       const w = waDe(a.celular);
       if (w.length < 8) return { error: 'Celular inválido' };
-      const ya = async (quien: string, texto: string) => !!(await env.DB.prepare(`SELECT 1 FROM mensajes WHERE wa_id=?1 AND quien=?2 AND texto=?3 LIMIT 1`).bind(w, quien, texto.slice(0, 4000)).first());
-      const meter = async (quien: string, texto: string, ts?: string) => {
-        const t = texto.trim(); if (!t || (await ya(quien, t))) return 0;
-        await env.DB.prepare(`INSERT INTO mensajes (wa_id, quien, texto, ts) VALUES (?1, ?2, ?3, ?4)`).bind(w, quien, t.slice(0, 4000), ts && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(ts) ? ts.slice(0, 16) : ahoraTxt()).run();
-        return 1;
-      };
+      const meter = (quien: string, texto: string, ts?: string) => guardarMensaje(env, w, quien, texto, ts);
       const imp = Array.isArray(a.importar) ? (a.importar as { de: string; texto: string; fecha?: string }[]) : [];
       await tocarChat(env, w, a.nombre ? String(a.nombre) : null);
       let n = 0;
@@ -138,6 +180,19 @@ const HERRAMIENTAS: Herramienta[] = [
       // Una charla vieja importada no aparece como reciente: queda con la fecha de su último mensaje.
       if (imp.length && !a.del_cliente && !a.enviado) await env.DB.prepare(`UPDATE chats SET ultimo=COALESCE((SELECT MAX(ts) FROM mensajes WHERE wa_id=?1), ultimo) WHERE wa_id=?1`).bind(w).run();
       return { ok: true, guardados: n };
+    },
+  },
+  {
+    name: 'audios_whatsapp', title: 'Pasar audios de WhatsApp a texto',
+    description: 'Da los dos scripts para pasar a texto los audios de WhatsApp Web y guardarlos en el historial. Pasos: 1) ejecutá el script «preparar» una vez en la pestaña de WhatsApp Web; 2) tocá play en el audio (y pausalo); 3) ejecutá «enviar» cambiando CELULAR, DE (cliente o andres) y FECHA (AAAA-MM-DDTHH:MM, la hora del audio): devuelve el texto y lo guarda. Repetí 2 y 3 por cada audio. Si «enviar» da error, contale al usuario el mensaje exacto.',
+    inputSchema: obj({}), annotations: LEER,
+    run: async (_a, env) => {
+      const tok = (await env.DB.prepare(`SELECT valor FROM config WHERE clave='mcp_token'`).first<{ valor: string }>())?.valor;
+      const u = `${env.PUBLIC_URL}/mcp/${tok}/audio`;
+      return {
+        preparar: `(()=>{if(window.__r098)return 'ya estaba listo';window.__r098={srcs:[]};const P=HTMLMediaElement.prototype.play;HTMLMediaElement.prototype.play=function(){try{const s=this.currentSrc||this.src;if(s&&!window.__r098.srcs.includes(s))window.__r098.srcs.push(s)}catch(e){}return P.apply(this,arguments)};return 'listo: ahora tocá play en el audio'})()`,
+        enviar: `(async()=>{const s=(window.__r098||{srcs:[]}).srcs.slice(-1)[0];if(!s)return 'No vi ningún audio: tocá play en el audio primero';const b=await (await fetch(s)).blob();const q=new URLSearchParams({wa:'CELULAR',de:'DE',fecha:'FECHA'});const r=await fetch('${u}?'+q,{method:'POST',body:b,headers:{'content-type':b.type||'audio/ogg'}});return await r.text()})()`,
+      };
     },
   },
   {

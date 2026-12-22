@@ -7,7 +7,7 @@ import { ahoraLocal, DAY, diaLocal, fmtLocal, humano, parseLocal } from './fecha
 import { agregarPago, quitarPago, registrarPago, aprobar, asegurarAuto, avisarDuena, crearReserva, enCopiloto, guardarDocumento, icsCliente, icsDuena, linkIcs, linkWa, senaRecibida, textoReserva, tokenIcs } from './negocio';
 import { PANEL_HTML } from './panel';
 import { guardarTokenWialon, peajesDe, wialonConectado } from './peajes';
-import { servirMcp, waDe, type LlamarApi } from './mcp';
+import { servirAudio, servirMcp, waDe, type LlamarApi } from './mcp';
 import { LOGO_PNG, LOGO_192, LOGO_512 } from './logo';
 import { cotizar, problemaDias } from './precio';
 import { enviarTexto, firmaValida, leerWebhook } from './whatsapp';
@@ -124,7 +124,7 @@ export default {
       return conSeg(new Response(r.body, { status: r.status, headers: h }));
     }
     // Conector MCP para Claude: /mcp/<token>. El token se crea en el panel y se puede cambiar (el viejo deja de andar).
-    m = /^\/mcp\/([0-9a-f]{40,})$/.exec(p);
+    m = /^\/mcp\/([0-9a-f]{40,})(\/audio)?$/.exec(p);
     if (m) {
       const tok = (await env.DB.prepare(`SELECT valor FROM config WHERE clave='mcp_token'`).first<{ valor: string }>())?.valor;
       if (!tok || !igual(m[1], tok)) return new Response('no', { status: 403 });
@@ -133,6 +133,7 @@ export default {
         const r = await api(new Request(u, { method: metodo, headers: { 'content-type': 'application/json' }, body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo) }), env, u, ctx);
         return { status: r.status, data: await r.json<Record<string, unknown>>().catch(() => ({})) };
       };
+      if (m[2]) return servirAudio(req, env, url);
       return servirMcp(req, env, llamar);
     }
     if (p.startsWith('/api/')) {
