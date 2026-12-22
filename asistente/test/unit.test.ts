@@ -22,6 +22,11 @@ describe('precios (reglas de Andrés)', () => {
     expect(c('2027-01-04T12:00', '2027-01-11T09:00', 'Sayago').total).toBe(19500);
     expect(c('2027-01-04T12:00', '2027-01-11T09:00', 'Casabó').total).toBe(20500);
   });
+  it('15 días o más: 5% de descuento sobre el total', () => {
+    const r = c('2027-01-04T12:00', '2027-01-19T09:00', 'Punta Carretas');
+    expect([r.dias, r.descuentoPct, r.descuento, r.total]).toEqual([15, 5, 1875, 35625]);
+    expect(c('2027-01-04T12:00', '2027-01-18T09:00', 'Punta Carretas').descuento).toBe(0);
+  });
   it('menos de 3 días cobra el mínimo', () => {
     const r = c('2027-01-07T12:00', '2027-01-08T12:00');
     expect([r.diasReales, r.dias, r.total]).toEqual([1, 3, 9500]);

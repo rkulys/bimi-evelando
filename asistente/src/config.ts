@@ -12,7 +12,9 @@ export interface Ajustes {
   minDias: number;
   minDiasFiestas: number;               // mínimo si el alquiler incluye una fecha especial (24/12, 31/12)
   envio: number;                        // costo fijo: lavado + entrega + retiro
-  diasEnvioGratis: number;              // desde cuántos días el envío es gratis (solo barrios cerca)
+  diasEnvioGratis: number;
+  descuentoLargoDias: number;           // desde cuántos días se hace el descuento por alquiler largo
+  descuentoLargoPct: number;            // % de descuento sobre el total (0 = sin descuento)
   barriosCerca: string[];               // cerca de Pocitos: envío gratis desde diasEnvioGratis
   recargoLejos: Record<string, number>; // barrio alejado → recargo (siempre se cobra)
   barriosNoLlegamos: string[];
@@ -52,6 +54,8 @@ export const AJUSTES_DEFAULT: Ajustes = {
   minDiasFiestas: 5,
   envio: 2000,
   diasEnvioGratis: 7,
+  descuentoLargoDias: 15,
+  descuentoLargoPct: 5,
   barriosCerca: [
     'Pocitos', 'Pocitos Nuevo', 'Punta Carretas', 'Parque Rodó', 'Cordón', 'Tres Cruces', 'Parque Batlle',
     'Villa Dolores', 'Buceo', 'La Blanqueada', 'Malvín', 'Palermo', 'Centro', 'Barrio Sur', 'Larrañaga',
