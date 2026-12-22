@@ -46,6 +46,7 @@ const HERRAMIENTAS: Herramienta[] = [
       const res = await api('GET', '/resumen');
       return {
         reglas: sistema(aj, true),
+        ojo: 'Estas reglas son también las del copiloto del panel. Acá NO existen guardar_datos_cliente, registrar_documento, registrar_ubicacion, derivar_a_humano ni cancelar_reserva: los datos del cliente van en crear_reserva o editar_reserva (con su OK); los documentos los mirás vos en el chat (con el mismo cuidado: legibles, vigentes y que no sean falsos ni hechos con IA); y lo que habría que derivar o cancelar, se lo decís al usuario y no respondés vos.',
         ajustes_aprendidos: (aj.aprendido ?? []).map((x) => ({ id: x.id, regla: x.texto, desde: x.ts })),
         plantilla_reserva: aj.plantillaReserva,
         formas_de_pago: aj.formasPago,
