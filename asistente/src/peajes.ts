@@ -110,8 +110,8 @@ export async function peajesDe(env: Env, autoId: string, inicio: string, fin: st
       leidos++;
       const pts = m.messages.filter((x) => x.pos).map((x) => ({ t: x.t, lat: x.pos!.y, lon: x.pos!.x, v: x.pos!.s }));
       todas.push(...detectarPasadas(pts, peajes));
-      // Km: del primer GPS del auto que tenga datos (si tiene dos, el segundo es respaldo).
-      if (km === null && pts.length > 1) km = kmRecorridos(pts);
+      // Km: si el auto tiene dos GPS, se queda con el que marcó más (son aproximados, no se cobran).
+      if (pts.length > 1) km = Math.max(km ?? 0, kmRecorridos(pts));
       await llamar('messages/unload', {}, eid).catch(() => {});
     }
     if (!leidos && ultimoError) throw ultimoError;
@@ -124,6 +124,7 @@ export async function peajesDe(env: Env, autoId: string, inicio: string, fin: st
       pasadas: pasadas.map((p) => ({ peaje: p.peaje, ruta: de(p.peaje).ruta, km: de(p.peaje).km, ts: local(p.t),
         // El punto real que mandó el GPS más cerca de la cabina: sirve de prueba (se abre en el mapa).
         gps: { ts: local(p.gps.t).replace('T', ' ') + ':' + new Date(p.gps.t * 1000).toISOString().slice(17, 19), lat: +p.gps.lat.toFixed(6), lon: +p.gps.lon.toFixed(6), v: p.gps.v ?? null } })),
+      gps: { leidos, total: unidades.length },
       peajesConocidos: new Set(peajes.map((x) => x.nombre.replace(/\s*\(.*\)$/, ''))).size, km,
       desde: inicio.slice(0, 16), hasta: fin.slice(0, 16), hastaAhora: aUnix(fin) > Math.floor(Date.now() / 1000),
     };
