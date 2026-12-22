@@ -17,6 +17,10 @@ database_id = "REEMPLAZAR_CON_ID_DE_D1"   # lo completa scripts/publicar.sh
 binding = "DOCS"
 id = "REEMPLAZAR_CON_ID_DE_KV"            # lo completa scripts/publicar.sh
 
+# Workers AI: pasa a texto los audios de WhatsApp (plan gratis de Cloudflare).
+[ai]
+binding = "AI"
+
 [[durable_objects.bindings]]
 name = "CHAT"
 class_name = "Chat"

@@ -4,6 +4,7 @@ import { ahoraLocal, fmtLocal, parseLocal } from './fechas';
 export interface Env {
   DB: D1Database;
   DOCS: KVNamespace; // fotos y PDF de los clientes
+  AI?: Ai;           // Workers AI: transcribe los audios de WhatsApp
   CHAT: DurableObjectNamespace;
   ANTHROPIC_API_KEY: string;
   ANTHROPIC_BASE_URL?: string;
