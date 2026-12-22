@@ -36,7 +36,7 @@ export function incluyeFiesta(aj: Ajustes, inicio: number, fin: number): boolean
 export interface Cotizacion {
   diasReales: number; dias: number; minimo: number;
   alquiler: number; envio: number; recargo: number; total: number;
-  diasEspeciales: number; envioGratisPosible: boolean; extraJoven: number; precioDia: number;
+  diasEspeciales: number; envioGratisPosible: boolean; extraJoven: number; precioDia: number; descuento: number; descuentoPct: number;
 }
 export interface Conductor { edad?: number | null; antiguedad?: number | null }
 
@@ -63,5 +63,9 @@ export function cotizar(aj: Ajustes, inicio: number, fin: number, barrio?: strin
   const envio = envioGratisPosible && esCerca(aj, barrio) ? 0 : aj.envio;
   const recargo = recargoBarrio(aj, barrio);
   const extraJoven = llevaExtra(aj, conductor) ? aj.extraJovenPorDia * dias : 0;
-  return { diasReales, dias, minimo, alquiler, envio, recargo, total: alquiler + envio + recargo + extraJoven, diasEspeciales, envioGratisPosible, extraJoven, precioDia: base };
+  const bruto = alquiler + envio + recargo + extraJoven;
+  // Alquiler largo: un % de descuento sobre el total desde descuentoLargoDias días.
+  const descuentoPct = aj.descuentoLargoPct > 0 && aj.descuentoLargoDias > 0 && dias >= aj.descuentoLargoDias ? aj.descuentoLargoPct : 0;
+  const descuento = Math.round((bruto * descuentoPct) / 100);
+  return { diasReales, dias, minimo, alquiler, envio, recargo, total: bruto - descuento, diasEspeciales, envioGratisPosible, extraJoven, precioDia: base, descuento, descuentoPct };
 }
