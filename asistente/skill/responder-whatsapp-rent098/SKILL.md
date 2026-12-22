@@ -9,6 +9,8 @@ description: "Atender los WhatsApp de Don Andrés Rent a Car en WhatsApp Web con
 - Llamar a `instrucciones` del conector RENT098 una vez por conversación. Sus reglas y, sobre todo, los **ajustes aprendidos** mandan sobre esta guía.
 - Leer el chat abierto entero: quién es, qué pidió, qué ya se le dijo y qué datos dio (edad, años de libreta, barrio, fechas, dirección). No volver a preguntar lo que ya contestó.
 - Con `buscar` (por celular o nombre), ver si ya alquiló o tiene una reserva.
+- Para preguntas sobre clientes o consultas pasadas («quién pidió 15 días», «a quién le coticé enero»), usar primero `historial`, antes de recorrer chats de WhatsApp.
+- Al cotizar, pasar siempre el celular y el nombre del cliente.
 
 ## Precios y disponibilidad
 - Siempre con `cotizar`. Nunca calcular ni estimar a mano.

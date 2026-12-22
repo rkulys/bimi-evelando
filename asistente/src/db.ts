@@ -171,7 +171,7 @@ export async function guardarCotizacion(env: Env, c: Omit<CotizacionGuardada, 't
   const lista = await cotizaciones(env);
   lista.unshift({ ts: ahoraTxt(), ...c });
   await env.DB.prepare(`INSERT INTO config (clave, valor) VALUES ('cotizaciones', ?1)
-    ON CONFLICT(clave) DO UPDATE SET valor=excluded.valor`).bind(JSON.stringify(lista.slice(0, 30))).run();
+    ON CONFLICT(clave) DO UPDATE SET valor=excluded.valor`).bind(JSON.stringify(lista.slice(0, 500))).run();
 }
 export async function cotizaciones(env: Env): Promise<CotizacionGuardada[]> {
   const r = await env.DB.prepare(`SELECT valor FROM config WHERE clave='cotizaciones'`).first<{ valor: string }>();

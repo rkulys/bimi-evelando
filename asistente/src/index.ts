@@ -7,7 +7,7 @@ import { ahoraLocal, DAY, diaLocal, fmtLocal, humano, parseLocal } from './fecha
 import { agregarPago, quitarPago, registrarPago, aprobar, asegurarAuto, avisarDuena, crearReserva, enCopiloto, guardarDocumento, icsCliente, icsDuena, linkIcs, linkWa, senaRecibida, textoReserva, tokenIcs } from './negocio';
 import { PANEL_HTML } from './panel';
 import { guardarTokenWialon, peajesDe, wialonConectado } from './peajes';
-import { servirMcp, type LlamarApi } from './mcp';
+import { servirMcp, waDe, type LlamarApi } from './mcp';
 import { LOGO_PNG, LOGO_192, LOGO_512 } from './logo';
 import { cotizar, problemaDias } from './precio';
 import { enviarTexto, firmaValida, leerWebhook } from './whatsapp';
@@ -325,13 +325,14 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
     if (!c) return json({ error: 'La devolución tiene que ser después de la entrega' }, 400);
     const aviso = problemaDias(aj, i, f);
     const disp = await disponibilidad(env, aj, fmtLocal(i), fmtLocal(f));
-    await guardarCotizacion(env, { quien: 'Panel', edad: conductor.edad, antiguedad: conductor.antiguedad, barrio: body.barrio ?? '',
+    const waC = body.celular ? waDe(body.celular) : '';
+    await guardarCotizacion(env, { ...(waC.length >= 8 ? { wa: waC } : {}), quien: body.nombre ? String(body.nombre) : waC.length >= 8 ? `+${waC}` : 'Panel', edad: conductor.edad, antiguedad: conductor.antiguedad, barrio: body.barrio ?? '',
       desde: fmtLocal(i), hasta: fmtLocal(f), dias: c.dias, total: c.total });
     return json({ ...c, aviso, texto: `Del ${humano(i)} al ${humano(f)} son *${money(c.total)}*.`, disponibilidad: disp });
   }
   if (p === '/cotizaciones') {
     // Se recalcula el desglose de cada una para mostrar de qué se compone el total.
-    const l = (await cotizaciones(env)).map((c) => {
+    const l = (await cotizaciones(env)).slice(0, 30).map((c) => {
       const i = parseLocal(c.desde), f = parseLocal(c.hasta);
       return { ...c, desglose: i == null || f == null ? null : cotizar(aj, i, f, c.barrio, undefined, { edad: c.edad, antiguedad: c.antiguedad }) };
     });
