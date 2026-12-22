@@ -90,8 +90,7 @@ export async function guardarTokenWialon(env: Env, token: string) {
 export async function peajesDe(env: Env, autoId: string, inicio: string, fin: string) {
   const token = await cfg(env, 'wialon_token');
   if (!token) throw new Error('Falta conectar el GPS en Más → Ajustes.');
-  const unidades: number[] = (JSON.parse((await cfg(env, 'wialon_unidades')) || '{}') as Record<string, number[]>)[autoId] ?? [];
-  if (!unidades.length) throw new Error('Este auto no tiene GPS asociado.');
+  const unidades: number[] = [...((JSON.parse((await cfg(env, 'wialon_unidades')) || '{}') as Record<string, number[]>)[autoId] ?? [])];
   const peajes: Peaje[] = JSON.parse((await cfg(env, 'peajes')) || '[]');
   if (!peajes.length) throw new Error('Falta la lista de peajes.');
   // Horas de la reserva: hora de Montevideo (UTC-3, sin horario de verano).
@@ -99,6 +98,14 @@ export async function peajesDe(env: Env, autoId: string, inicio: string, fin: st
   const desde = aUnix(inicio), hasta = Math.min(aUnix(fin), Math.floor(Date.now() / 1000));
   const { eid } = await llamar<{ eid: string }>('token/login', { token });
   try {
+    // GPS nuevos: en Wialon cada equipo se llama "0.<últimos 2 de la matrícula> …" (ej. 0.09 scv1109FMC880).
+    // Se suman solos los que el usuario conectado ve, sin tener que cargarlos a mano.
+    const suf = autoId.match(/(\d{2})$/)?.[1];
+    if (suf) {
+      const r = await llamar<{ items?: { id: number; nm: string }[] }>('core/search_items', { spec: { itemsType: 'avl_unit', propName: 'sys_name', propValueMask: `0.${suf}*`, sortType: 'sys_name' }, force: 1, flags: 1, from: 0, to: 0 }, eid).catch(() => ({ items: [] }));
+      for (const it of r.items ?? []) if (new RegExp(`^0\\.${suf}(\\D|$)`).test(it.nm) && !unidades.includes(it.id)) unidades.push(it.id);
+    }
+    if (!unidades.length) throw new Error('No encontré el GPS de este auto en Wialon.');
     const todas: Pasada[] = [];
     let km: number | null = null;
     let leidos = 0, ultimoError: Error | null = null;
