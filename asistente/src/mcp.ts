@@ -3,7 +3,7 @@
 // Protocolo: MCP "streamable HTTP" sin sesión (JSON-RPC por POST, respuesta en JSON).
 import { sistema } from './agente';
 import { type Ajustes } from './config';
-import { guardarAjustes, leerAjustes, log, tocarChat, uid, ahoraTxt, type Env } from './db';
+import { cotizaciones, guardarAjustes, leerAjustes, tocarChat, uid, ahoraTxt, type Env } from './db';
 
 export type LlamarApi = (metodo: string, ruta: string, cuerpo?: unknown) => Promise<{ status: number; data: Record<string, unknown> }>;
 
@@ -65,9 +65,10 @@ const HERRAMIENTAS: Herramienta[] = [
       hasta: s('Devolución, AAAA-MM-DDTHH:MM (lo normal 08:00)'),
       edad: n('Edad de quien maneja'), antiguedad_libreta: n('Años de libreta'),
       barrio: s('Barrio donde vive (o donde se aloja si es turista)'), modelo: s('id del modelo, si pidió uno'),
+      celular: s('Celular del cliente: pasalo siempre que lo sepas, así la cotización queda a su nombre'), nombre: s('Nombre del cliente, si se sabe'),
     }, ['desde', 'hasta', 'edad', 'antiguedad_libreta']),
     annotations: LEER,
-    run: async (a, _e, api) => (await api('POST', '/cotizar', { desde: a.desde, hasta: a.hasta, edad: a.edad, antiguedad: a.antiguedad_libreta, barrio: a.barrio ?? '', modelo: a.modelo })).data,
+    run: async (a, _e, api) => (await api('POST', '/cotizar', { desde: a.desde, hasta: a.hasta, edad: a.edad, antiguedad: a.antiguedad_libreta, barrio: a.barrio ?? '', modelo: a.modelo, celular: a.celular, nombre: a.nombre })).data,
   },
   {
     name: 'buscar', title: 'Buscar cliente o reserva',
@@ -111,19 +112,55 @@ const HERRAMIENTAS: Herramienta[] = [
     run: async (a, _e, api) => (await api('GET', `/chats/${waDe(a.celular)}/mensajes`)).data,
   },
   {
-    name: 'anotar_conversacion', title: 'Anotar mensajes en el sistema',
-    description: 'Guarda en el sistema (Clientes del panel) lo que escribió el cliente y la respuesta. Usala SIEMPRE, sin preguntar, cada vez que pegás un borrador en WhatsApp: celular, nombre, los mensajes nuevos del cliente (solo los que todavía no están: fijate con conversacion) y el borrador pegado como enviado. Si el usuario después lo cambia, volvé a llamarla con el texto final.',
+    name: 'anotar_conversacion', title: 'Guardar mensajes en el sistema',
+    description: 'Guarda en el sistema (Clientes del panel) lo que escribió el cliente y la respuesta. Usala SIEMPRE, sin preguntar, cada vez que pegás un borrador en WhatsApp: celular, nombre, los mensajes nuevos del cliente y el borrador como enviado (si el usuario después lo cambia, volvé a llamarla con el texto final). Para pasar al sistema charlas viejas de WhatsApp usá importar, con la fecha y hora de cada mensaje tal como se ven en WhatsApp. No duplica: un mensaje igual que ya está se saltea.',
     inputSchema: obj({
       celular: s('Celular del cliente'), nombre: s('Nombre del cliente, si se sabe'),
-      del_cliente: s('Lo que escribió el cliente (texto)'), enviado: s('Lo que se le mandó (texto final, tal cual se envió)'),
+      del_cliente: s('Mensajes nuevos del cliente (texto)'), enviado: s('Lo que se le mandó o se pegó (texto final)'),
+      importar: { type: 'array', description: 'Charla vieja, en orden: cada mensaje con quién lo escribió, el texto y la fecha', items: obj({ de: { type: 'string', enum: ['cliente', 'andres'] }, texto: s('Texto (un audio: «[audio]»; una foto: «[foto]» y lo que se ve)'), fecha: s('AAAA-MM-DDTHH:MM, hora de Montevideo') }, ['de', 'texto']) },
     }, ['celular']), annotations: ESCRIBIR,
-    run: async (a, env, api) => {
+    run: async (a, env) => {
       const w = waDe(a.celular);
       if (w.length < 8) return { error: 'Celular inválido' };
+      const ya = async (quien: string, texto: string) => !!(await env.DB.prepare(`SELECT 1 FROM mensajes WHERE wa_id=?1 AND quien=?2 AND texto=?3 LIMIT 1`).bind(w, quien, texto.slice(0, 4000)).first());
+      const meter = async (quien: string, texto: string, ts?: string) => {
+        const t = texto.trim(); if (!t || (await ya(quien, t))) return 0;
+        await env.DB.prepare(`INSERT INTO mensajes (wa_id, quien, texto, ts) VALUES (?1, ?2, ?3, ?4)`).bind(w, quien, t.slice(0, 4000), ts && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(ts) ? ts.slice(0, 16) : ahoraTxt()).run();
+        return 1;
+      };
+      const imp = Array.isArray(a.importar) ? (a.importar as { de: string; texto: string; fecha?: string }[]) : [];
       await tocarChat(env, w, a.nombre ? String(a.nombre) : null);
-      if (a.del_cliente) await log(env, w, 'cliente', String(a.del_cliente));
-      if (a.enviado) await api('POST', `/chats/${w}/enviar`, { texto: String(a.enviado) });
-      return { ok: true };
+      let n = 0;
+      for (const m of imp) n += await meter(m.de === 'cliente' ? 'cliente' : 'duena', String(m.texto ?? ''), m.fecha);
+      if (a.del_cliente) n += await meter('cliente', String(a.del_cliente));
+      if (a.enviado) n += await meter('duena', String(a.enviado));
+      if (a.nombre) await env.DB.prepare(`UPDATE chats SET nombre=COALESCE(nombre, ?2) WHERE wa_id=?1`).bind(w, String(a.nombre)).run();
+      // Una charla vieja importada no aparece como reciente: queda con la fecha de su último mensaje.
+      if (imp.length && !a.del_cliente && !a.enviado) await env.DB.prepare(`UPDATE chats SET ultimo=COALESCE((SELECT MAX(ts) FROM mensajes WHERE wa_id=?1), ultimo) WHERE wa_id=?1`).bind(w).run();
+      return { ok: true, guardados: n };
+    },
+  },
+  {
+    name: 'historial', title: 'Buscar en todo el historial',
+    description: 'Busca en lo guardado en el sistema, sin abrir WhatsApp: mensajes de todos los clientes (por texto) y cotizaciones (por días, fechas o cliente). Usala ANTES de recorrer chats de WhatsApp para preguntas como «quién consultó por 15 días o más», «a quién le coticé enero», «qué le dije a Juan del precio». Si algo no aparece, puede ser una charla que todavía no se guardó.',
+    inputSchema: obj({
+      texto: s('Palabras a buscar en los mensajes (ej. «15 días», «enero», «Alto»). Vacío = no busca en mensajes'),
+      desde: s('Solo desde esta fecha AAAA-MM-DD'), hasta: s('Solo hasta esta fecha AAAA-MM-DD'),
+      dias_min: n('Cotizaciones de al menos estos días'), celular: s('Solo este cliente'),
+    }), annotations: LEER,
+    run: async (a, env) => {
+      const d = String(a.desde ?? '0000'), h = String(a.hasta ?? '9999') + 'T99';
+      const w = a.celular ? waDe(a.celular) : '';
+      let msgs: unknown[] = [];
+      if (a.texto && String(a.texto).trim().length >= 2) {
+        msgs = (await env.DB.prepare(`SELECT m.wa_id AS celular, c.nombre, m.quien, m.texto, m.ts FROM mensajes m LEFT JOIN chats c ON c.wa_id=m.wa_id
+          WHERE m.texto LIKE ?1 AND m.ts BETWEEN ?2 AND ?3 AND m.wa_id<>'duena' AND (?4='' OR m.wa_id=?4) ORDER BY m.ts DESC LIMIT 80`).bind(`%${String(a.texto).trim()}%`, d, h, w).all()).results
+          .map((m) => ({ ...(m as Record<string, unknown>), quien: (m as { quien: string }).quien === 'cliente' ? 'cliente' : 'andres', texto: String((m as { texto: string }).texto).slice(0, 500) }));
+      }
+      const cots = (await cotizaciones(env)).filter((c) => c.ts >= d && c.ts <= h && (!a.dias_min || c.dias >= Number(a.dias_min)) && (!w || c.wa === w))
+        .slice(0, 80).map((c) => ({ cuando: c.ts, cliente: c.quien, celular: c.wa ?? null, desde: c.desde, hasta: c.hasta, dias: c.dias, total: c.total, barrio: c.barrio }));
+      const total = (await env.DB.prepare(`SELECT COUNT(DISTINCT wa_id) AS n FROM mensajes WHERE wa_id<>'duena'`).first<{ n: number }>())?.n ?? 0;
+      return { mensajes: msgs, cotizaciones: cots, clientes_con_historial: total };
     },
   },
   {
@@ -213,7 +250,7 @@ const HERRAMIENTAS: Herramienta[] = [
   },
 ];
 
-const INSTRUCCIONES = 'RENT098 es el sistema de reservas de Don Andrés Rent a Car (Montevideo). Al empezar llamá a instrucciones y seguí esas reglas y los ajustes aprendidos. Precios y disponibilidad siempre con cotizar. No crees, edites ni anotes pagos sin que el usuario lo pida. Cuando el usuario corrija una respuesta, proponé guardar la corrección con guardar_ajuste. Cada vez que pegues un borrador en WhatsApp, guardá el intercambio con anotar_conversacion (sin preguntar) para que quede en el panel.';
+const INSTRUCCIONES = 'RENT098 es el sistema de reservas de Don Andrés Rent a Car (Montevideo). Al empezar llamá a instrucciones y seguí esas reglas y los ajustes aprendidos. Precios y disponibilidad siempre con cotizar (pasale el celular del cliente). Para preguntas sobre clientes o consultas pasadas usá primero historial, antes de recorrer WhatsApp. No crees, edites ni anotes pagos sin que el usuario lo pida. Cuando el usuario corrija una respuesta, proponé guardar la corrección con guardar_ajuste. Cada vez que pegues un borrador en WhatsApp, guardá el intercambio con anotar_conversacion (sin preguntar) para que quede en el panel.';
 
 function rpc(id: unknown, result: unknown) { return { jsonrpc: '2.0', id, result }; }
 function rpcError(id: unknown, code: number, message: string) { return { jsonrpc: '2.0', id: id ?? null, error: { code, message } }; }
