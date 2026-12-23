@@ -208,6 +208,7 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
       autoOcupado: ['pendiente_docs', 'pendiente_aprobacion', 'vencida'].includes(r.estado) ? !(await asegurarAuto(env, r)).ok : false,
       faltan: r.estado === 'pendiente_docs' && r.wa_id ? (await revisarCompleta(env, r.wa_id, r.id, false)).falta : [],
       pagos: (await env.DB.prepare(`SELECT id, monto, fecha, nota, medio, recargo FROM pagos WHERE reserva_id=?1 ORDER BY fecha`).bind(r.id).all()).results,
+      ...Object.fromEntries((await env.DB.prepare(`SELECT tipo, ts FROM marcas WHERE reserva_id=?1`).bind(r.id).all<{ tipo: string; ts: string }>()).results.map((x) => [x.tipo, x.ts])),
     })));
     const chats = (await env.DB.prepare(`SELECT * FROM chats ORDER BY ultimo DESC LIMIT 300`).all()).results;
     const avisos = (await env.DB.prepare(`SELECT texto, ts FROM mensajes WHERE wa_id='duena' AND ts >= ?1 ORDER BY id DESC LIMIT 20`).bind(fmtLocal(ahoraLocal() - DAY)).all()).results;
@@ -230,6 +231,15 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
   if (p === '/wialon/token' && req.method === 'POST') {
     try { return json({ ok: true, usuario: await guardarTokenWialon(env, String(body.token ?? '').trim()) }); }
     catch { return json({ error: 'Wialon no aceptó la conexión. Probá de nuevo.' }, 400); }
+  }
+  // Auto entregado o recibido: lo saca de las tareas de Hoy. deshacer=true lo vuelve atrás.
+  if ((m = /^\/reservas\/([\w-]+)\/marca$/.exec(p)) && req.method === 'POST') {
+    const tipo = String(body.tipo ?? '');
+    if (!['entregado', 'recibido'].includes(tipo)) return json({ error: 'Marca desconocida' }, 400);
+    if (!(await reserva(env, m[1]))) return json({ error: 'No existe' }, 404);
+    if (body.deshacer) await env.DB.prepare(`DELETE FROM marcas WHERE reserva_id=?1 AND tipo=?2`).bind(m[1], tipo).run();
+    else await env.DB.prepare(`INSERT INTO marcas (reserva_id, tipo, ts) VALUES (?1, ?2, ?3) ON CONFLICT(reserva_id, tipo) DO UPDATE SET ts=excluded.ts`).bind(m[1], tipo, fmtLocal(ahoraLocal())).run();
+    return json({ ok: true });
   }
   if ((m = /^\/reservas\/([\w-]+)\/pagos$/.exec(p)) && req.method === 'POST') return json(await agregarPago(env, m[1], Number(body.monto), String(body.medio ?? ''), Number(body.recargo ?? 0), String(body.nota ?? '')));
   if ((m = /^\/pagos\/([\w-]+)$/.exec(p)) && req.method === 'DELETE') return json(await quitarPago(env, m[1]));
