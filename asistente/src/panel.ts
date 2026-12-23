@@ -269,7 +269,7 @@ function badgeR(r){const [c,t]=EST[r.estado]||['',r.estado];return '<span class=
 function pagoCorto(r){const p=r.pagado||0;return p?(p>=debe(r)?' · pagado ✓':' · pagó '+money(p)):''}
 function filaR(r){return '<div class="fila" onclick="verReserva(\\''+r.id+'\\')"><span style="flex:1;min-width:0"><b>'+esc(r.nombre||r.wa_id)+'</b> '+badgeR(r)+'<br><span class="muted">'+esc(auto(r.auto_id))+' · '+f(r.inicio)+' → '+f(r.fin)+pagoCorto(r)+'</span></span><b>'+money(r.total)+'</b></div>'}
 function agenda(act){const hoy=D.ahora.slice(0,10),lim=ms(hoy+'T00:00')+14*864e5,ev=[];
- act.forEach(r=>{if(r.inicio.slice(0,10)>=hoy&&ms(r.inicio)<lim)ev.push({t:r.inicio,tipo:'Entrega',c:'e',r});if(r.fin.slice(0,10)>=hoy&&ms(r.fin)<lim)ev.push({t:r.fin,tipo:'Devolución',c:'d',r})});
+ act.forEach(r=>{if(!r.entregado&&r.inicio.slice(0,10)>=hoy&&ms(r.inicio)<lim)ev.push({t:r.inicio,tipo:'Entrega',c:'e',r});if(!r.recibido&&r.fin.slice(0,10)>=hoy&&ms(r.fin)<lim)ev.push({t:r.fin,tipo:'Devolución',c:'d',r})});
  ev.sort((a,b)=>a.t.localeCompare(b.t));if(!ev.length)return '<div class="muted">Nada en los próximos 14 días.</div>';
  let dia='',h='';ev.forEach(e=>{const d=e.t.slice(0,10);if(d!==dia){dia=d;h+='<div class="dia">'+nomDia(d)+'</div>'}
   h+='<div class="fila" onclick="verReserva(\\''+e.r.id+'\\')"><span class="hora">'+e.t.slice(11,16)+'</span><span style="flex:1;min-width:0"><span class="tag '+e.c+'">'+e.tipo+'</span><b>'+esc(e.r.nombre||e.r.wa_id)+'</b><br><span class="muted">'+esc(auto(e.r.auto_id))+(e.r.direccion?' · '+esc([e.r.direccion,e.r.barrio].filter(Boolean).join(', ')):'')+'</span>'+(e.r.estado==='confirmada'?'':'<div style="margin-top:3px">'+badgeR(e.r)+'</div>')+'</span></div>'});
