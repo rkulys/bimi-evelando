@@ -1,6 +1,6 @@
 import { money, type Ajustes } from './config';
 import {
-  actualizarReserva, autos, chat, cotizaciones, ocupadas, guardarCotizacion, disponibilidad, documentosDe, guardarAjustes, leerAjustes, log, pausar, reserva,
+  actualizarReserva, ahoraTxt, autos, chat, cotizaciones, ocupadas, guardarCotizacion, disponibilidad, documentosDe, guardarAjustes, leerAjustes, log, pausar, reserva,
   type Env, type Reserva,
 } from './db';
 import { ahoraLocal, DAY, diaLocal, fmtLocal, humano, parseLocal } from './fechas';
@@ -348,6 +348,22 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
     await guardarCotizacion(env, { ...(waC.length >= 8 ? { wa: waC } : {}), quien: body.nombre ? String(body.nombre) : waC.length >= 8 ? `+${waC}` : 'Panel', edad: conductor.edad, antiguedad: conductor.antiguedad, barrio: body.barrio ?? '',
       desde: fmtLocal(i), hasta: fmtLocal(f), dias: c.dias, total: c.total });
     return json({ ...c, aviso, texto: `Del ${humano(i)} al ${humano(f)} son *${money(c.total)}*.`, disponibilidad: disp });
+  }
+  if (p === '/contactos-web') {
+    // Quienes cotizaron en la web y aceptaron que les escriban, con cuántas reservas tienen (por número)
+    // y si pidieron la baja.
+    const r = await env.DB.prepare(`SELECT c.*, b.ts AS baja,
+        (SELECT COUNT(*) FROM reservas r WHERE (r.wa_id = c.wa OR r.telefono = c.wa) AND r.estado NOT IN ('cancelada', 'vencida')) AS reservas
+      FROM contactos_web c LEFT JOIN contactos_baja b ON b.wa = c.wa ORDER BY c.ultima DESC`).all();
+    return json({ contactos: r.results });
+  }
+  const mc = p.match(/^\/contactos-web\/(\d{8,15})\/(baja|alta|borrar)$/);
+  if (mc && req.method === 'POST') {
+    const [, wa, accion] = mc;
+    if (accion === 'baja') await env.DB.prepare(`INSERT OR IGNORE INTO contactos_baja (wa, ts) VALUES (?1, ?2)`).bind(wa, ahoraTxt()).run();
+    else if (accion === 'alta') await env.DB.prepare(`DELETE FROM contactos_baja WHERE wa = ?1`).bind(wa).run();
+    else await env.DB.batch([env.DB.prepare(`DELETE FROM contactos_web WHERE wa = ?1`).bind(wa), env.DB.prepare(`DELETE FROM contactos_baja WHERE wa = ?1`).bind(wa)]);
+    return json({ ok: true });
   }
   if (p === '/cotizaciones') {
     // Se recalcula el desglose de cada una para mostrar de qué se compone el total.

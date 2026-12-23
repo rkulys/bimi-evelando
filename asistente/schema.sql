@@ -52,3 +52,5 @@ CREATE TABLE IF NOT EXISTS contactos_web (
   wa TEXT PRIMARY KEY, nombre TEXT, acepta TEXT, primera TEXT, ultima TEXT,
   consultas INTEGER DEFAULT 0, ultima_cotizacion TEXT
 );
+-- Contactos web que pidieron no recibir más mensajes («BAJA»). Tabla aparte para no tocar contactos_web.
+CREATE TABLE IF NOT EXISTS contactos_baja (wa TEXT PRIMARY KEY, ts TEXT);
