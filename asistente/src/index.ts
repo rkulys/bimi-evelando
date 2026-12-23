@@ -49,7 +49,7 @@ function chatStub(env: Env, waId: string) {
   return env.CHAT.get(env.CHAT.idFromName(waId)) as unknown as {
     recibir(ev: unknown): Promise<void>; reiniciar(): Promise<void>;
     exportar(): Promise<{ historial: string[]; notas: string[]; meta: [string, string][] }>; importar(d: { historial: string[]; notas: string[]; meta: [string, string][] }): Promise<void>; enviado(waId: string, texto: string): Promise<void>;
-    borrador(waId: string, texto: string, docs: { id: string; url: string; mime: string }[], capturas?: string[]): Promise<{ texto?: string; derivado?: boolean; error?: string }>;
+    borrador(waId: string, texto: string, docs: { id: string; url: string; mime: string }[], capturas?: string[]): Promise<{ texto?: string; notas?: string; derivado?: boolean; error?: string }>;
   };
 }
 

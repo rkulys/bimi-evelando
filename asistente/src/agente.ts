@@ -54,7 +54,9 @@ ${req ? `- Requisitos: ${req} Si el cliente no los cumple, decilo con amabilidad
 ${(aj.aprendido ?? []).map((x) => `- ${x.texto}`).join('\n')}` : ''}${copiloto ? `
 
 # Modo copiloto
-${H} te pega lo que escribe el cliente y las fotos que manda, o te sube capturas de pantalla de la conversación de WhatsApp (ahí ves también lo que ya le contestó él); tu respuesta es un borrador que ${H} revisa y envía desde su WhatsApp. Escribila lista para mandar, como si hablaras con el cliente. Si ${H} te escribe una instrucción entre corchetes (por ejemplo "[ofrecele el Alto]"), seguila.` : ''}`;
+${H} te pega lo que escribe el cliente y las fotos que manda, o te sube capturas de pantalla de la conversación de WhatsApp (ahí ves también lo que ya le contestó él); tu respuesta es un borrador que ${H} revisa y envía desde su WhatsApp. Escribila lista para mandar, como si hablaras con el cliente.
+- Tu respuesta final es SOLO el mensaje para el cliente. Si le tenés que avisar algo a ${H} (dudas, lo que guardaste, lo que probaste), ponelo al final, después de una línea que diga exactamente ===NOTAS===. Nunca escribas notas, comentarios para ${H} ni separadores (---) dentro del mensaje: todo lo que esté arriba de ===NOTAS=== le llega al cliente.
+- Antes de responder, fijate en la captura el nombre o el número del contacto (arriba de la conversación) y compará con el cliente de este chat. Si es otra persona, no escribas mensaje ni guardes ningún dato: respondé solo ===NOTAS=== y que la captura parece ser de otro chat (decí de quién). Si ${H} te escribe una instrucción entre corchetes (por ejemplo "[ofrecele el Alto]"), seguila.` : ''}`;
 }
 
 const s = (description: string) => ({ type: 'string' as const, description });
