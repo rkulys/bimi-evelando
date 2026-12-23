@@ -216,8 +216,10 @@ function vacio(t,s){return '<div class="card vacio"><b>'+t+'</b>'+(s||'')+'</div
 function hoyTareas(){const hoy=D.ahora.slice(0,10),man=iso(new Date(ms(hoy+'T00:00')+864e5)),T=[],M=[],act=D.reservas.filter(r=>ACT.includes(r.estado));
  const nm=r=>esc(r.nombre||'+'+r.wa_id),dir=r=>esc(auto(r.auto_id))+(r.direccion?' · '+esc([r.direccion,r.barrio].filter(Boolean).join(', ')):''),q=r=>"'"+r.id+"'",fal=r=>Math.max(0,debe(r)-(r.pagado||0));
  const fh=s=>f(s).slice(0,-5)+hr(s.slice(11,16)),add=(L,ic,t,s,btn,fn)=>L.push({ic,t,s,btn,fn});
- act.filter(r=>r.fin.slice(0,10)===hoy).sort((a,b)=>a.fin.localeCompare(b.fin)).forEach(r=>add(T,'🔑','Recibir el auto de '+nm(r)+' · '+hr(r.fin.slice(11,16)),dir(r),'Recibir auto','verReserva('+q(r)+')'));
- act.filter(r=>r.inicio.slice(0,10)===hoy).sort((a,b)=>a.inicio.localeCompare(b.inicio)).forEach(r=>add(T,'🚗','Entregar a '+nm(r)+' · '+hr(r.inicio.slice(11,16)),dir(r),'Entregar auto','verReserva('+q(r)+')'));
+ // Devoluciones de hoy y las atrasadas (las marcas existen desde el 23/12/26: antes no se marcaba nada).
+ act.filter(r=>r.estado==='confirmada'&&!r.recibido&&r.fin.slice(0,10)<hoy&&r.fin>='2026-12-23').sort((a,b)=>a.fin.localeCompare(b.fin)).forEach(r=>add(T,'⚠️','Recibir el auto de '+nm(r)+' · atrasado','Tenía que devolverlo el '+fh(r.fin)+' · '+dir(r),'Ver','verReserva('+q(r)+')'));
+ act.filter(r=>r.fin.slice(0,10)===hoy&&!r.recibido).sort((a,b)=>a.fin.localeCompare(b.fin)).forEach(r=>add(T,'🔑','Recibir el auto de '+nm(r)+' · '+hr(r.fin.slice(11,16)),dir(r),'Recibir auto','verReserva('+q(r)+')'));
+ act.filter(r=>r.inicio.slice(0,10)===hoy&&!r.entregado).sort((a,b)=>a.inicio.localeCompare(b.inicio)).forEach(r=>add(T,'🚗','Entregar a '+nm(r)+' · '+hr(r.inicio.slice(11,16)),dir(r),'Entregar auto','verReserva('+q(r)+')'));
  D.chats.filter(c=>c.atencion).forEach(c=>add(T,'🙋','Te necesita '+esc(nomC(c)),esc(c.atencion),'Abrir chat',"abrirChat('"+c.wa_id+"')"));
  D.reservas.filter(r=>r.estado==='pendiente_aprobacion').forEach(r=>add(T,'✅','Aprobar la reserva de '+nm(r),esc(auto(r.auto_id))+' · '+fh(r.inicio),'Ver y aprobar','verReserva('+q(r)+')'));
  D.reservas.filter(r=>r.estado==='vencida').forEach(r=>add(T,'⌛','Se venció la seña de '+nm(r),'El auto se liberó. Si pagó igual, se vuelve a reservar.','Ver','verReserva('+q(r)+')'));
@@ -425,12 +427,20 @@ function pasoHTML(r){const q="'"+r.id+"'",fal=Math.max(0,debe(r)-(r.pagado||0)),
  if(e==='vencida')return card('La seña venció y el auto se liberó','Si pagó igual, se vuelve a reservar (si el auto sigue libre).','',big('💵 Pagó igual','sena('+q+')'),B('Descartar','cancelar('+q+')'));
  if(e!=='confirmada')return '';
  const cob=fal?lado('Falta cobrar <b>'+money(fal)+'</b>',B('💳 Cobrar','irCobrar()','s mini')):lado('✓ Pagó todo');
- if(D.ahora<r.inicio){const docs=alertas(r)||(r.faltan&&r.faltan.length)?'⚠️ Revisá los documentos':'✓ Documentos';
-  return card('🚗 Entregar el auto · '+fh(r.inicio),esc([auto(r.auto_id),r.direccion,r.barrio].filter(Boolean).join(' · ')),lado(docs)+cob+lado('Reserva para el cliente',B('📋 Ver','copiarTexto('+q+')','s mini')),fal?big('💳 Cobrar '+money(fal),'irCobrar()'):big('📋 Mandar la reserva al cliente','copiarTexto('+q+')'))}
+ const diaIni=r.inicio.slice(0,10)===D.ahora.slice(0,10);
+ if(!r.entregado&&(D.ahora<r.inicio||diaIni)){const docs=alertas(r)||(r.faltan&&r.faltan.length)?'⚠️ Revisá los documentos':'✓ Documentos';
+  const yaEnt=diaIni||D.ahora>=r.inicio;
+  return card('🚗 Entregar el auto · '+fh(r.inicio),esc([auto(r.auto_id),r.direccion,r.barrio].filter(Boolean).join(' · ')),lado(docs)+cob+lado('Reserva para el cliente',B('📋 Ver','copiarTexto('+q+')','s mini')),fal?big('💳 Cobrar '+money(fal),'irCobrar()'):yaEnt?big('✓ Ya lo entregué','marca('+q+',\\'entregado\\')'):big('📋 Mandar la reserva al cliente','copiarTexto('+q+')'),fal&&yaEnt?B('✓ Ya lo entregué','marca('+q+',\\'entregado\\')'):'')}
  const pj=r.peajes_det?lado('✓ Peajes y km: '+(r.peajes?money(r.peajes):'sin peajes'),B('Ver','abrirSec(\\'rpeajes\\')','s mini')):lado('Peajes y km',D.wialon?B('🔎 Buscar','recibir('+q+')','s mini'):'<span class="muted">Conectá el GPS en Más → Ajustes</span>');
  const lin=pj+cob+lado('Mensaje de gracias',B('💬 Mandar','gracias('+q+')','s mini')),termino=D.ahora>=r.fin||r.fin.slice(0,10)===D.ahora.slice(0,10);
  const main=!r.peajes_det&&D.wialon?big('🔑 Recibir auto: buscar peajes y km','recibir('+q+')'):fal?big('💳 Cobrar '+money(fal),'irCobrar()'):big('💬 Mandar gracias','gracias('+q+')');
- return card(termino&&r.peajes_det&&!fal?'✓ Alquiler terminado':'🔑 '+(termino?'Recibir el auto':'En alquiler')+' · devuelve '+fh(r.fin),esc([auto(r.auto_id),r.direccion,r.barrio].filter(Boolean).join(' · ')),lin,main)}
+ const ent=r.entregado?lado('✓ Entregado · '+fh(r.entregado),B('Deshacer','marca('+q+',\\'entregado\\',1)','s mini')):'';
+ const rec=r.recibido?lado('✓ Auto recibido · '+fh(r.recibido),B('Deshacer','marca('+q+',\\'recibido\\',1)','s mini')):'';
+ const atr=!r.recibido&&D.ahora.slice(0,10)>r.fin.slice(0,10);
+ const tit=r.recibido?(r.peajes_det&&!fal?'✓ Alquiler terminado':'✓ Auto recibido · '+fh(r.recibido)):'🔑 '+(atr?'Atrasado: no devolvió el auto':termino?'Recibir el auto':'En alquiler')+' · devuelve '+fh(r.fin);
+ return card(tit,esc([auto(r.auto_id),r.direccion,r.barrio].filter(Boolean).join(' · ')),ent+rec+lin,main,termino&&!r.recibido?B('✓ Ya lo recibí','marca('+q+',\\'recibido\\')'):'')}
+async function marca(id,tipo,deshacer){const r=await api('/reservas/'+id+'/marca',{method:'POST',body:{tipo,deshacer:!!deshacer}});if(r.error)return alert(r.error);
+ await cargar();verReserva(id);if(!deshacer)toast(tipo==='entregado'?'Marcado como entregado ✓':'Marcado como recibido ✓',async()=>{await api('/reservas/'+id+'/marca',{method:'POST',body:{tipo,deshacer:true}});await cargar();verReserva(id)})}
 function gracias(id){const r=D.reservas.find(x=>x.id===id)||{},n=(r.nombre||'').trim().split(' ')[0];
  mostrarEnvio('Mensaje de gracias (podés cambiarlo)','Hola'+(n?' '+n:'')+', gracias por alquilar con '+(D.ajustes.negocio||'Don Andrés Rent a Car')+'. Esperamos que haya andado todo bien. Cuando necesites un auto de nuevo, escribinos a este número.',true,r.wa_id)}
 function peajesHTML(r){return '<div class="card">'+(r.peajes?'<div style="display:flex;justify-content:space-between;align-items:center"><span>Peajes sumados a <b>Falta cobrar</b></span><b>'+money(r.peajes)+'</b></div>'+(r.peajes_det?'<div class="pre" style="margin-top:6px;font-size:13px">'+esc(r.peajes_det)+'</div>':'')+'<div class="row"><button class="btn s" onclick="irCobrar()">💳 Ir a cobrar</button><button class="btn r" onclick="quitarPeajes(window._rid)">Quitar de lo que falta cobrar</button></div>':'<div class="muted">Busca en el GPS del auto los km recorridos y todas las pasadas por peajes entre el inicio y el fin del contrato, con día, hora, ruta y km.</div>')+

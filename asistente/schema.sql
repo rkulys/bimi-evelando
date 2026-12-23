@@ -17,6 +17,11 @@ CREATE TABLE IF NOT EXISTS reservas (
 CREATE INDEX IF NOT EXISTS reservas_auto ON reservas(auto_id, inicio);
 CREATE INDEX IF NOT EXISTS reservas_wa ON reservas(wa_id);
 
+-- Lo que ya se hizo con cada reserva: auto entregado o recibido (con la hora en que se marcó).
+CREATE TABLE IF NOT EXISTS marcas (
+  reserva_id TEXT NOT NULL, tipo TEXT NOT NULL, ts TEXT NOT NULL, PRIMARY KEY (reserva_id, tipo)
+);
+
 -- Cada cobro con su fecha, para que Cuentas muestre la plata que entró en cada período.
 CREATE TABLE IF NOT EXISTS pagos (
   id TEXT PRIMARY KEY, reserva_id TEXT NOT NULL, monto INTEGER NOT NULL, fecha TEXT NOT NULL, nota TEXT DEFAULT '',
