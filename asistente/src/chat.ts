@@ -1,7 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import type Anthropic from '@anthropic-ai/sdk';
 import { avisoSistema, responder } from './agente';
-import { estaPausado, leerAjustes, log, pausar, tocarChat, type Env } from './db';
+import { chat, estaPausado, leerAjustes, log, pausar, tocarChat, type Env } from './db';
 import { guardarDocumento } from './negocio';
 import { descargarMedia, enviarTexto, marcarLeido, type Eco, type Entrante } from './whatsapp';
 
@@ -123,6 +123,8 @@ export class Chat extends DurableObject<Env> {
     if (capturas.length) {
       await log(env, waId, 'sistema', `📷 ${capturas.length} captura${capturas.length > 1 ? 's' : ''} de la conversación`);
       for (const url of capturas) bloques.push({ type: 'image', source: { type: 'url', url } });
+      const yo = await chat(env, waId);
+      bloques.push({ type: 'text', text: `[Sistema] Este chat es del cliente ${yo?.nombre ? `«${yo.nombre}», ` : ''}celular +${waId}. Si la captura muestra otro contacto (otro nombre u otro número arriba de la conversación), no respondas: avisale a Andrés en las notas.` });
       bloques.push({ type: 'text', text: `[Sistema] ${capturas.length > 1 ? 'Estas son capturas' : 'Esta es una captura'} de pantalla de la conversación de WhatsApp con este cliente. Las burbujas verdes a la derecha son lo que ya le mandó el negocio; las de la izquierda, lo que escribió el cliente. Leela para saber en qué quedó la charla (incluido lo último que le dijimos) y respondé al último mensaje del cliente sin repetir lo que ya se le dijo. No es un documento del cliente: no la registres como documento.` });
     }
     for (const d of docs) {
@@ -136,8 +138,10 @@ export class Chat extends DurableObject<Env> {
     if (!bloques.length) bloques.push({ type: 'text', text: '[Sistema] Sin mensaje nuevo: sugerí cómo seguir la conversación.' });
     const res = await this.conversar(waId, bloques);
     if (!res) return { error: 'El asistente falló; probá de nuevo en un momento.' };
-    if (res.texto) await log(env, waId, 'bot', `(borrador) ${res.texto}`);
-    return { texto: res.texto, derivado: res.derivado };
+    const { cliente, notas } = separarNotas(res.texto ?? '');
+    if (cliente) await log(env, waId, 'bot', `(borrador) ${cliente}`);
+    if (notas) await log(env, waId, 'sistema', `📝 Nota del asistente (no se manda): ${notas}`);
+    return { texto: cliente, notas, derivado: res.derivado };
   }
 
   /** Lo que Andrés terminó mandando (si cambió el borrador, el asistente lo tiene en cuenta). */
@@ -196,4 +200,17 @@ export class Chat extends DurableObject<Env> {
       }
     }
   }
+}
+
+/** Separa el mensaje para el cliente de las notas para Andrés (lo que va después de ===NOTAS===,
+ *  o de un «---» seguido de algo dirigido a Andrés). Las notas nunca van al cliente. */
+export function separarNotas(t: string): { cliente: string; notas: string } {
+  let i = t.indexOf('===NOTAS===');
+  let corte = i >= 0 ? i + '===NOTAS==='.length : -1;
+  if (i < 0) {
+    const m = /\n\s*(?:-{3,}|\*{3,}|_{3,}|<br>)\s*\n|\n\s*\**\s*(?:notas? (?:para vos|internas?)|andr[eé]s,|para vos,? andr[eé]s|\(esto no va al cliente\))/i.exec(t);
+    if (m && /andr[eé]s|no van? al cliente|notas? (?:para vos|internas?)/i.test(t.slice(m.index))) { i = m.index; corte = m.index; }
+  }
+  if (i < 0) return { cliente: t.trim(), notas: '' };
+  return { cliente: t.slice(0, i).replace(/\s*(?:-{3,}|<br>)\s*$/, '').trim(), notas: t.slice(corte).replace(/^\s*(?:-{3,}|<br>)\s*/, '').trim() };
 }

@@ -196,6 +196,31 @@ const HERRAMIENTAS: Herramienta[] = [
     },
   },
   {
+    name: 'corregir_cliente', title: 'Corregir datos mezclados de un cliente',
+    description: 'Arregla un chat que quedó con datos de otro cliente: cambia el nombre, reemplaza o borra los datos guardados (edad, barrio, notas…), borra los mensajes guardados desde una fecha y hace que el copiloto del panel olvide la charla. Mostrale al usuario qué vas a cambiar y hacelo solo con su OK.',
+    inputSchema: obj({
+      celular: s('Celular del chat a corregir'), nombre: s('Nombre correcto'),
+      datos: { type: 'object', description: 'Datos correctos del cliente (reemplazan a los guardados): nombre, edad, antiguedad_libreta_anios, barrio_vive, direccion, notas', additionalProperties: true },
+      borrar_datos: { type: 'boolean', description: 'Borrar todos los datos guardados (si no pasás datos)' },
+      borrar_mensajes_desde: s('Borrar los mensajes guardados de este chat desde esta fecha y hora AAAA-MM-DDTHH:MM'),
+      olvidar_memoria: { type: 'boolean', description: 'Que el copiloto del panel olvide lo hablado en este chat' },
+    }, ['celular']), annotations: BORRAR,
+    run: async (a, env) => {
+      const w = waDe(a.celular);
+      if (!(await env.DB.prepare(`SELECT 1 FROM chats WHERE wa_id=?1`).bind(w).first())) return { error: 'No existe ese chat.' };
+      const hecho: string[] = [];
+      if (a.nombre) { await env.DB.prepare(`UPDATE chats SET nombre=?2 WHERE wa_id=?1`).bind(w, String(a.nombre)).run(); hecho.push('nombre'); }
+      if (a.datos && typeof a.datos === 'object') { await env.DB.prepare(`UPDATE chats SET perfil=?2 WHERE wa_id=?1`).bind(w, JSON.stringify(a.datos)).run(); hecho.push('datos reemplazados'); }
+      else if (a.borrar_datos) { await env.DB.prepare(`UPDATE chats SET perfil='{}' WHERE wa_id=?1`).bind(w).run(); hecho.push('datos borrados'); }
+      if (a.borrar_mensajes_desde) {
+        const r = await env.DB.prepare(`DELETE FROM mensajes WHERE wa_id=?1 AND ts >= ?2`).bind(w, String(a.borrar_mensajes_desde).slice(0, 16)).run();
+        hecho.push(`${r.meta?.changes ?? '?'} mensajes borrados`);
+      }
+      if (a.olvidar_memoria) { await (env.CHAT.get(env.CHAT.idFromName(w)) as unknown as { reiniciar(): Promise<void> }).reiniciar(); hecho.push('memoria del copiloto borrada'); }
+      return { ok: true, hecho };
+    },
+  },
+  {
     name: 'historial', title: 'Buscar en todo el historial',
     description: 'Busca en lo guardado en el sistema, sin abrir WhatsApp: mensajes de todos los clientes (por texto) y cotizaciones (por días, fechas o cliente). Usala ANTES de recorrer chats de WhatsApp para preguntas como «quién consultó por 15 días o más», «a quién le coticé enero», «qué le dije a Juan del precio». Si algo no aparece, puede ser una charla que todavía no se guardó.',
     inputSchema: obj({
