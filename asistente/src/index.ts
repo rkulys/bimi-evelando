@@ -10,6 +10,7 @@ import { guardarTokenWialon, peajesDe, wialonConectado } from './peajes';
 import { servirAudio, servirMcp, waDe, type LlamarApi } from './mcp';
 import { LOGO_PNG, LOGO_192, LOGO_512 } from './logo';
 import { cotizar, problemaDias } from './precio';
+import { barriosPublicos, cotizarPublico } from './web';
 import { enviarTexto, firmaValida, leerWebhook } from './whatsapp';
 import { leerReservaPegada, revisarCompleta } from './agente';
 
@@ -103,6 +104,13 @@ export default {
       if (!igual(m[1], env.CAL_TOKEN)) return new Response('no', { status: 403 });
       return new Response(await icsDuena(env), { headers: { 'content-type': 'text/calendar; charset=utf-8' } });
     }
+
+    // ---------- cotizador público (donandresrentacar.com) ----------
+    // Lo llama el worker de la web por service binding: no tiene clave. Solo da el total y qué
+    // modelos están libres (nunca ids de autos, reservas ni datos de clientes). Queda en Cotizaciones
+    // del panel como «Web». Ver src/web.ts.
+    if (p === '/publico/cotizar' && req.method === 'POST') return json(...(await cotizarPublico(env, await req.json<Record<string, unknown>>().catch(() => ({})))));
+    if (p === '/publico/barrios') return json(await barriosPublicos(env));
 
     // ---------- panel ----------
     if (p === '/logo.png') return png(LOGO_PNG);
@@ -482,3 +490,5 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
   void ctx;
   return json({ error: 'No encontrado' }, 404);
 }
+
+

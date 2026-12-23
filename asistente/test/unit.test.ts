@@ -188,3 +188,13 @@ describe('peajes por GPS', () => {
     expect(detectarPasadas(ida.map((p) => ({ ...p, lat: -34.9 })), P)).toHaveLength(0);
   });
 });
+
+describe('cotizador de la web', () => {
+  it('rechaza datos que no tienen sentido', async () => {
+    const { leerPedido } = await import('../src/web');
+    const base = { desde: '2099-01-02', hasta: '2099-01-05', edad: 30, antiguedad: 5, barrio: 'Pocitos' };
+    expect(typeof leerPedido({ ...base, edad: 15 }, '08:00')).toBe('string');
+    expect(typeof leerPedido({ ...base, barrio: '' }, '08:00')).toBe('string');
+    expect(typeof leerPedido({ ...base, desde: '2026-01-02' }, '08:00')).toBe('string'); // en el pasado
+  });
+});

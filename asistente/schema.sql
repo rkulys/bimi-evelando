@@ -45,3 +45,10 @@ CREATE TABLE IF NOT EXISTS mensajes (
 CREATE INDEX IF NOT EXISTS mensajes_wa ON mensajes(wa_id, id);
 
 CREATE TABLE IF NOT EXISTS config (clave TEXT PRIMARY KEY, valor TEXT);
+
+-- Personas que cotizaron en la web (donandresrentacar.com) y aceptaron que las contacten por
+-- WhatsApp. acepta = cuándo marcaron la casilla y con qué texto (versión). Una fila por número.
+CREATE TABLE IF NOT EXISTS contactos_web (
+  wa TEXT PRIMARY KEY, nombre TEXT, acepta TEXT, primera TEXT, ultima TEXT,
+  consultas INTEGER DEFAULT 0, ultima_cotizacion TEXT
+);
