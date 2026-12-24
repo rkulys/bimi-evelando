@@ -167,10 +167,22 @@ export async function log(env: Env, waId: string, quien: 'cliente' | 'bot' | 'du
 export interface CotizacionGuardada {
   ts: string; quien: string; edad: number | null; antiguedad: number | null; barrio: string;
   desde: string; hasta: string; dias: number; total: number; wa?: string;
+  origen?: 'web' | 'whatsapp' | 'panel'; modelo?: string | null;
+  /** Solo web: IP, dispositivo, navegador, etc. Va a la tabla «consultas», no a la lista. */
+  detalle?: Record<string, string>;
 }
 export async function guardarCotizacion(env: Env, c: Omit<CotizacionGuardada, 'ts'>) {
   const lista = await cotizaciones(env);
-  lista.unshift({ ts: ahoraTxt(), ...c });
+  const ts = ahoraTxt();
+  const { detalle, ...sinDetalle } = c;
+  const d = detalle ?? {};
+  lista.unshift({ ts, ...sinDetalle });
+  // Con número de cliente, además queda para siempre en «consultas» (la lista de arriba guarda solo las últimas 500).
+  if (c.wa) await env.DB.prepare(`INSERT INTO consultas (ts, wa, origen, edad, antiguedad, barrio, desde, hasta, dias, total, modelo,
+      nombre, ip, dispositivo, navegador, sistema, lugar, red, idioma, pantalla, fuente)
+    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21)`)
+    .bind(ts, c.wa, c.origen ?? null, c.edad, c.antiguedad, c.barrio || null, c.desde, c.hasta, c.dias, c.total, c.modelo || null,
+      ...['nombre', 'ip', 'dispositivo', 'navegador', 'sistema', 'lugar', 'red', 'idioma', 'pantalla', 'fuente'].map((k) => d[k] ? String(d[k]).slice(0, 200) : null)).run();
   await env.DB.prepare(`INSERT INTO config (clave, valor) VALUES ('cotizaciones', ?1)
     ON CONFLICT(clave) DO UPDATE SET valor=excluded.valor`).bind(JSON.stringify(lista.slice(0, 500))).run();
 }

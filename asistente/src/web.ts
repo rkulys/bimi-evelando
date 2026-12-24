@@ -40,7 +40,19 @@ export function leerPedido(b: Record<string, unknown>, horaDevolucion: string): 
   return { i, f, edad, antiguedad, barrio };
 }
 
-export async function cotizarPublico(env: Env, b: Record<string, unknown>): Promise<Resp> {
+/** Lee del User-Agent si es celular, tablet o PC, el navegador y el sistema. Aproximado. */
+export function leerNavegador(ua: string) {
+  const dispositivo = /iPad|Tablet/i.test(ua) ? 'Tablet' : /Mobi|Android|iPhone/i.test(ua) ? 'Celular' : ua ? 'PC' : '';
+  const navegador = /Edg\//.test(ua) ? 'Edge' : /OPR\/|Opera/.test(ua) ? 'Opera' : /SamsungBrowser/.test(ua) ? 'Samsung Internet'
+    : /FBAN|FBAV|FB_IAB/.test(ua) ? 'Facebook (app)' : /Instagram/.test(ua) ? 'Instagram (app)' : /Firefox|FxiOS/.test(ua) ? 'Firefox'
+    : /CriOS|Chrome/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : ua ? 'Otro' : '';
+  const v = (re: RegExp) => (ua.match(re)?.[1] ?? '').replace(/_/g, '.');
+  const sistema = /iPhone|iPad|iPod/.test(ua) ? `iOS ${v(/OS (\d+[_\d]*)/)}`.trim() : /Android/.test(ua) ? `Android ${v(/Android (\d+(\.\d+)?)/)}`.trim()
+    : /Windows/.test(ua) ? 'Windows' : /Mac OS X/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : ua ? 'Otro' : '';
+  return { dispositivo, navegador, sistema };
+}
+
+export async function cotizarPublico(env: Env, b: Record<string, unknown>, req?: Request): Promise<Resp> {
   const aj = await leerAjustes(env);
   const p = leerPedido(b, aj.horaDevolucion);
   if (typeof p === 'string') return mal(p);
@@ -53,7 +65,9 @@ export async function cotizarPublico(env: Env, b: Record<string, unknown>): Prom
   if (aviso) return mal(aviso);
   const c = cotizar(aj, p.i, p.f, p.barrio, undefined, { edad: p.edad, antiguedad: p.antiguedad })!;
   const disp = await disponibilidad(env, aj, fmtLocal(p.i), fmtLocal(p.f));
-  await guardarCotizacion(env, { quien: `Web · ${nombre || '+' + wa}`, wa, edad: p.edad, antiguedad: p.antiguedad, barrio: p.barrio, desde: fmtLocal(p.i), hasta: fmtLocal(p.f), dias: c.dias, total: c.total });
+  await guardarCotizacion(env, { quien: `Web · ${nombre || '+' + wa}`, wa, origen: 'web',
+    detalle: { nombre, ip: req?.headers.get('x-ip') ?? '', ...leerNavegador(req?.headers.get('x-ua') ?? ''), lugar: req?.headers.get('x-lugar') ?? '', red: req?.headers.get('x-red') ?? '',
+      idioma: String(b.idioma ?? ''), pantalla: String(b.pantalla ?? ''), fuente: String(b.fuente ?? '') }, edad: p.edad, antiguedad: p.antiguedad, barrio: p.barrio, desde: fmtLocal(p.i), hasta: fmtLocal(p.f), dias: c.dias, total: c.total });
   return [{
     total: c.total, totalTexto: money(c.total), dias: c.dias, minimo: c.dias > c.diasReales ? c.minimo : null,
     // Solo el día: la hora la coordina Andrés (entrega entre 11 y 13hr, retiro entre 7 y 9hr).

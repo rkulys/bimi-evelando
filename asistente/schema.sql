@@ -61,3 +61,12 @@ CREATE TABLE IF NOT EXISTS visitas (
   dia TEXT NOT NULL, sitio TEXT NOT NULL, evento TEXT NOT NULL, quien TEXT NOT NULL, fuente TEXT,
   PRIMARY KEY (dia, sitio, evento, quien)
 );
+-- Todas las cotizaciones con número de cliente (web, WhatsApp con el asistente y panel), para siempre:
+-- sirven para ver qué fechas, barrios y autos le interesaron a cada uno y mandarle una promo.
+CREATE TABLE IF NOT EXISTS consultas (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL, wa TEXT NOT NULL, origen TEXT,
+  edad INTEGER, antiguedad INTEGER, barrio TEXT, desde TEXT, hasta TEXT, dias INTEGER, total INTEGER, modelo TEXT,
+  -- Solo de la web: de dónde y con qué entró (lo manda el navegador y Cloudflare).
+  nombre TEXT, ip TEXT, dispositivo TEXT, navegador TEXT, sistema TEXT, lugar TEXT, red TEXT, idioma TEXT, pantalla TEXT, fuente TEXT
+);
+CREATE INDEX IF NOT EXISTS consultas_wa ON consultas (wa, ts);

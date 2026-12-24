@@ -109,7 +109,7 @@ export default {
     // Lo llama el worker de la web por service binding: no tiene clave. Solo da el total y qué
     // modelos están libres (nunca ids de autos, reservas ni datos de clientes). Queda en Cotizaciones
     // del panel como «Web». Ver src/web.ts.
-    if (p === '/publico/cotizar' && req.method === 'POST') return json(...(await cotizarPublico(env, await req.json<Record<string, unknown>>().catch(() => ({})))));
+    if (p === '/publico/cotizar' && req.method === 'POST') return json(...(await cotizarPublico(env, await req.json<Record<string, unknown>>().catch(() => ({})), req)));
     if (p === '/publico/barrios') return json(await barriosPublicos(env));
     if (p === '/publico/evento' && req.method === 'POST') return json(...(await eventoPublico(env, req, await req.json<Record<string, unknown>>().catch(() => ({})))));
 
@@ -346,7 +346,7 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
     const aviso = problemaDias(aj, i, f);
     const disp = await disponibilidad(env, aj, fmtLocal(i), fmtLocal(f));
     const waC = body.celular ? waDe(body.celular) : '';
-    await guardarCotizacion(env, { ...(waC.length >= 8 ? { wa: waC } : {}), quien: body.nombre ? String(body.nombre) : waC.length >= 8 ? `+${waC}` : 'Panel', edad: conductor.edad, antiguedad: conductor.antiguedad, barrio: body.barrio ?? '',
+    await guardarCotizacion(env, { ...(waC.length >= 8 ? { wa: waC, origen: 'panel' as const } : {}), quien: body.nombre ? String(body.nombre) : waC.length >= 8 ? `+${waC}` : 'Panel', edad: conductor.edad, antiguedad: conductor.antiguedad, barrio: body.barrio ?? '',
       desde: fmtLocal(i), hasta: fmtLocal(f), dias: c.dias, total: c.total });
     return json({ ...c, aviso, texto: `Del ${humano(i)} al ${humano(f)} son *${money(c.total)}*.`, disponibilidad: disp });
   }
@@ -357,7 +357,16 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
     const r = await env.DB.prepare(`SELECT c.*, b.ts AS baja,
         (SELECT COUNT(*) FROM reservas r WHERE (r.wa_id = c.wa OR r.telefono = c.wa) AND r.estado NOT IN ('cancelada', 'vencida')) AS reservas
       FROM contactos_web c LEFT JOIN contactos_baja b ON b.wa = c.wa ORDER BY c.ultima DESC`).all();
-    return json({ contactos: r.results });
+    // Todas sus cotizaciones (web, WhatsApp y panel). Las anteriores a la tabla «consultas» salen de la
+    // lista de las últimas 500, sin repetir.
+    const tabla = (await env.DB.prepare(`SELECT * FROM consultas ORDER BY ts DESC LIMIT 5000`).all()).results as Record<string, unknown>[];
+    const vistas = new Set(tabla.map((x) => `${x.wa}|${x.ts}`));
+    const viejas = (await cotizaciones(env)).filter((x) => x.wa && !vistas.has(`${x.wa}|${x.ts}`))
+      .map((x) => ({ ...x, origen: x.origen ?? (x.quien.startsWith('Web ·') ? 'web' : 'whatsapp') }));
+    const por: Record<string, unknown[]> = {};
+    for (const x of [...tabla, ...viejas] as { wa: string; ts: string }[]) (por[x.wa] ??= []).push(x);
+    for (const l of Object.values(por)) (l as { ts: string }[]).sort((a, b) => b.ts.localeCompare(a.ts));
+    return json({ contactos: (r.results as { wa: string }[]).map((c) => ({ ...c, historial: por[c.wa] ?? [] })) });
   }
   const mc = p.match(/^\/contactos-web\/(\d{8,15})\/(baja|alta|borrar)$/);
   if (mc && req.method === 'POST') {
