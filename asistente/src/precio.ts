@@ -21,6 +21,9 @@ export const esCerca = (aj: Ajustes, barrio: string | null | undefined) => en(aj
 
 /** Entregas y devoluciones solo de lunes a viernes. Devuelve el problema o null. */
 export function problemaDias(aj: Ajustes, inicio: number, fin: number): string | null {
+  const cerrado = (t: number) => (aj.diasCerrados ?? []).includes(mmdd(t));
+  const c = [cerrado(inicio) ? 'la entrega' : '', cerrado(fin) ? 'la devolución' : ''].filter(Boolean);
+  if (c.length) return `Ese día estamos cerrados (cae ${c.join(' y ')}): no hacemos entregas ni devoluciones el ${(aj.diasCerrados ?? []).map((d) => `${+d.slice(3)}/${+d.slice(0, 2)}`).join(', ')}.`;
   if (!aj.soloDiasHabiles) return null;
   const finde = (t: number) => [0, 6].includes(new Date(t).getUTCDay());
   const malos = [finde(inicio) ? 'la entrega' : '', finde(fin) ? 'la devolución' : ''].filter(Boolean);
@@ -29,7 +32,7 @@ export function problemaDias(aj: Ajustes, inicio: number, fin: number): string |
 
 /** ¿El período incluye alguna fecha especial (24/12, 31/12)? */
 export function incluyeFiesta(aj: Ajustes, inicio: number, fin: number): boolean {
-  for (let t = Math.floor(inicio / DAY) * DAY; t <= fin; t += DAY) if (aj.especiales[mmdd(t)] != null) return true;
+  for (let t = Math.floor(inicio / DAY) * DAY; t <= fin; t += DAY) if (aj.especiales[mmdd(t)] != null || (aj.diasCerrados ?? []).includes(mmdd(t))) return true;
   return false;
 }
 
