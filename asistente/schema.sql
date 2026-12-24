@@ -54,3 +54,10 @@ CREATE TABLE IF NOT EXISTS contactos_web (
 );
 -- Contactos web que pidieron no recibir más mensajes («BAJA»). Tabla aparte para no tocar contactos_web.
 CREATE TABLE IF NOT EXISTS contactos_baja (wa TEXT PRIMARY KEY, ts TEXT);
+-- Visitas de donandresrentacar.com (sitio 'web') y navidad.donandresrentacar.com ('arbol').
+-- Una fila por persona, día y evento: quien es un hash del IP y el navegador con sal secreta (no se
+-- guarda el IP). fuente = de dónde vino (wa, ig, fb, tt, directo, otro).
+CREATE TABLE IF NOT EXISTS visitas (
+  dia TEXT NOT NULL, sitio TEXT NOT NULL, evento TEXT NOT NULL, quien TEXT NOT NULL, fuente TEXT,
+  PRIMARY KEY (dia, sitio, evento, quien)
+);

@@ -389,13 +389,25 @@ async function enviar(){const t=$('#tx').value.trim();if(!t)return;await api('/c
 function cotizar(){$('#main').innerHTML='<div class="card">'+L('Edad','Edad del conductor. Hace falta: si es joven paga un extra por día.')+'<input id="ce" type="number">'+L('Años de libreta','Antigüedad de la libreta. Hace falta: si es nueva paga un extra por día.')+'<input id="ca" type="number">'+L('Barrio de entrega',HI.barrio)+'<input id="cb">'+
  L('Desde','Día y hora de entrega. Por defecto 11:30.')+'<div class="row" style="margin:0"><input id="cd" type="date" style="flex:2"><input id="cdh" type="time" value="11:30" style="flex:1"></div>'+
  L('Hasta','Día y hora de devolución. Por defecto '+esc(D.ajustes.horaDevolucion||'08:00')+'.')+'<div class="row" style="margin:0"><input id="ch" type="date" style="flex:2"><input id="chh" type="time" value="'+esc(D.ajustes.horaDevolucion||'08:00')+'" style="flex:1"></div>'+
- '<div class="row"><button class="btn" onclick="cot()">Calcular precio</button></div></div><div id="cr"></div>'+sec('hist','Últimas cotizaciones','<div id="hist" class="muted">Cargando…</div>')+sec('cweb','Contactos web','<div id="cweb" class="muted">Cargando…</div>',false);
- const t0=ms(D.ahora.slice(0,10)+'T00:00');$('#cd').value=iso(new Date(t0+864e5));$('#ch').value=iso(new Date(t0+4*864e5));historial();contactosWeb()}
+ '<div class="row"><button class="btn" onclick="cot()">Calcular precio</button></div></div><div id="cr"></div>'+sec('hist','Últimas cotizaciones','<div id="hist" class="muted">Cargando…</div>')+sec('cweb','Contactos web','<div id="cweb" class="muted">Cargando…</div>',false)+sec('visitas','Visitas a la web y al arbolito','<div id="visitas" class="muted">Cargando…</div>',false);
+ const t0=ms(D.ahora.slice(0,10)+'T00:00');$('#cd').value=iso(new Date(t0+864e5));$('#ch').value=iso(new Date(t0+4*864e5));historial();contactosWeb();visitas()}
 function desglose(c){if(!c)return '';const esp=c.diasEspeciales||0,norm=c.dias-esp;const fila=(a,b)=>'<div class="dsg"><span>'+a+'</span><b>'+b+'</b></div>';
  return '<div class="dsgw">'+fila('Alquiler: '+(norm?norm+' día'+(norm>1?'s':'')+' × '+money(c.precioDia):'')+(esp?(norm?' + ':'')+esp+' día'+(esp>1?'s':'')+' de fiesta × '+money((c.alquiler-norm*c.precioDia)/esp):''),money(c.alquiler))+
  fila('Envío'+(c.envio?(c.envioGratisPosible?' (7+ días, pero el barrio no está en la lista de cerca: Más → Ajustes → Barrios cerca de Pocitos)':''):' (gratis)'),money(c.envio))+(c.recargo?fila('Barrio lejos',money(c.recargo)):'')+
  (c.extraJoven?fila('Extra edad / libreta nueva: '+c.dias+' × '+money(c.extraJoven/c.dias),money(c.extraJoven)):'')+(c.descuento?fila('Descuento alquiler largo ('+c.descuentoPct+'%)','−'+money(c.descuento)):'')+
  (c.diasReales<c.dias?'<div class="muted" style="font-size:13px">Usa '+c.diasReales+' día'+(c.diasReales>1?'s':'')+'; se cobra el mínimo de '+c.dias+'.</div>':'')+'</div>'}
+async function visitas(){const r=await api('/visitas?dias=30');const d={};(r.porDia||[]).forEach(x=>{(d[x.dia]=d[x.dia]||{})[x.sitio+'_'+x.evento]=x.n});
+ const dias=Object.keys(d).sort().reverse();const tot=k=>dias.reduce((a,x)=>a+(d[x][k]||0),0);const n=v=>v||0;
+ const FU={wa:'WhatsApp',ig:'Instagram',fb:'Facebook',tt:'TikTok',arbol:'Desde el arbolito',web:'Desde la web',directo:'Directo / sin marca',otro:'Otro'};
+ const fu=s=>(r.porFuente||[]).filter(x=>x.sitio===s).map(x=>esc(FU[x.fuente]||x.fuente)+' '+x.n).join(' · ')||'—';
+ const th='style="text-align:right;padding:4px 6px"';
+ $('#visitas').innerHTML=dias.length?'<div class="muted" style="font-size:13px">Personas distintas por día (una persona que entra varias veces el mismo día cuenta una vez). Últimos 30 días.</div>'+
+ '<div class="card"><b>Web</b>: '+tot('web_visita')+' visitas · '+tot('web_cotizo')+' cotizaron · '+tot('web_whatsapp')+' mandaron WhatsApp<div class="muted" style="font-size:13px">De dónde: '+fu('web')+'</div></div>'+
+ '<div class="card"><b>Arbolito</b>: '+tot('arbol_visita')+' visitas · '+tot('arbol_regalo')+' dejaron regalo<div class="muted" style="font-size:13px">De dónde: '+fu('arbol')+'</div></div>'+
+ '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px"><tr><th style="text-align:left;padding:4px 6px">Día</th><th '+th+'>Web</th><th '+th+'>Cotizaron</th><th '+th+'>WhatsApp</th><th '+th+'>Arbolito</th><th '+th+'>Regalos</th></tr>'+
+ dias.map(x=>'<tr style="border-top:1px solid #eee"><td style="padding:4px 6px">'+f(x+'T12:00').split(' ').slice(0,2).join(' ')+'</td><td '+th+'>'+n(d[x].web_visita)+'</td><td '+th+'>'+n(d[x].web_cotizo)+'</td><td '+th+'>'+n(d[x].web_whatsapp)+'</td><td '+th+'>'+n(d[x].arbol_visita)+'</td><td '+th+'>'+n(d[x].arbol_regalo)+'</td></tr>').join('')+'</table></div>'+
+ '<div class="muted" style="font-size:12px;margin-top:6px">Para saber de dónde vienen, compartí los links con una marca: ?de=wa (WhatsApp), ?de=ig (Instagram), ?de=fb (Facebook), ?de=tt (TikTok). Ej.: navidad.donandresrentacar.com/?de=wa</div>'
+ :'Todavía no hay visitas anotadas.'}
 async function contactosWeb(){const r=await api('/contactos-web');const l=r.contactos||[];window._cweb=l;
  const pend=l.filter(c=>!c.reservas&&!c.baja).length;
  $('#cweb').innerHTML=l.length?'<div class="muted" style="font-size:13px">Cotizaron en donandresrentacar.com y aceptaron que les escribamos por WhatsApp. '+l.length+' en total · '+pend+' sin reservar y sin baja.</div><div class="row"><button class="btn" onclick="bajarContactos()">Descargar planilla de los que no reservaron</button></div>'+

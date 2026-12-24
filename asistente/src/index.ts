@@ -10,7 +10,7 @@ import { guardarTokenWialon, peajesDe, wialonConectado } from './peajes';
 import { servirAudio, servirMcp, waDe, type LlamarApi } from './mcp';
 import { LOGO_PNG, LOGO_192, LOGO_512 } from './logo';
 import { cotizar, problemaDias } from './precio';
-import { barriosPublicos, cotizarPublico } from './web';
+import { barriosPublicos, cotizarPublico, eventoPublico, resumenVisitas } from './web';
 import { enviarTexto, firmaValida, leerWebhook } from './whatsapp';
 import { leerReservaPegada, revisarCompleta } from './agente';
 
@@ -111,6 +111,7 @@ export default {
     // del panel como «Web». Ver src/web.ts.
     if (p === '/publico/cotizar' && req.method === 'POST') return json(...(await cotizarPublico(env, await req.json<Record<string, unknown>>().catch(() => ({})))));
     if (p === '/publico/barrios') return json(await barriosPublicos(env));
+    if (p === '/publico/evento' && req.method === 'POST') return json(...(await eventoPublico(env, req, await req.json<Record<string, unknown>>().catch(() => ({})))));
 
     // ---------- panel ----------
     if (p === '/logo.png') return png(LOGO_PNG);
@@ -349,6 +350,7 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
       desde: fmtLocal(i), hasta: fmtLocal(f), dias: c.dias, total: c.total });
     return json({ ...c, aviso, texto: `Del ${humano(i)} al ${humano(f)} son *${money(c.total)}*.`, disponibilidad: disp });
   }
+  if (p === '/visitas') return json(await resumenVisitas(env, Number(url.searchParams.get('dias')) || 30));
   if (p === '/contactos-web') {
     // Quienes cotizaron en la web y aceptaron que les escriban, con cuántas reservas tienen (por número)
     // y si pidieron la baja.

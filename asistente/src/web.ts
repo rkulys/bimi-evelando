@@ -77,3 +77,32 @@ async function guardarContacto(env: Env, wa: string, nombre: string, ultima: Rec
       ultima=excluded.ultima, consultas=consultas+1, ultima_cotizacion=excluded.ultima_cotizacion`)
     .bind(wa, nombre, `${ahora} ${CONSENTIMIENTO_VERSION}`, ahora, JSON.stringify(ultima)).run();
 }
+
+// ---------- visitas ----------
+const EVENTOS: Record<string, string[]> = { web: ['visita', 'cotizo', 'whatsapp'], arbol: ['visita', 'regalo'] };
+const FUENTES = ['wa', 'ig', 'fb', 'tt', 'arbol', 'web', 'directo'];
+
+/** Anota una visita o evento (visita, cotizó, abrió WhatsApp, dejó regalo) sin guardar el IP. */
+export async function eventoPublico(env: Env, req: Request, b: Record<string, unknown>): Promise<Resp> {
+  const sitio = String(b.sitio ?? ''), evento = String(b.evento ?? '');
+  if (!EVENTOS[sitio]?.includes(evento)) return mal('Evento desconocido.');
+  const f = String(b.fuente ?? '').toLowerCase();
+  const fuente = FUENTES.includes(f) ? f : f ? 'otro' : 'directo';
+  // x-ip lo pone el worker de la web o del árbol (por service binding); si no viene, el IP de la conexión.
+  const ip = req.headers.get('x-ip') || req.headers.get('cf-connecting-ip') || '';
+  const ua = req.headers.get('x-ua') || req.headers.get('user-agent') || '';
+  const dia = fmtLocal(ahoraLocal()).slice(0, 10);
+  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${env.PANEL_TOKEN}|${ip}|${ua}|${dia}`));
+  const quien = [...new Uint8Array(bytes)].slice(0, 12).map((x) => x.toString(16).padStart(2, '0')).join('');
+  await env.DB.prepare(`INSERT OR IGNORE INTO visitas (dia, sitio, evento, quien, fuente) VALUES (?1, ?2, ?3, ?4, ?5)`)
+    .bind(dia, sitio, evento, quien, fuente).run();
+  return [{ ok: true }, 200];
+}
+
+/** Resumen para el panel: por día y por fuente, de los últimos `dias` días. */
+export async function resumenVisitas(env: Env, dias: number) {
+  const desde = fmtLocal(ahoraLocal() - Math.min(Math.max(dias, 1), 120) * DAY).slice(0, 10);
+  const porDia = await env.DB.prepare(`SELECT dia, sitio, evento, COUNT(*) AS n FROM visitas WHERE dia > ?1 GROUP BY dia, sitio, evento ORDER BY dia DESC`).bind(desde).all();
+  const porFuente = await env.DB.prepare(`SELECT sitio, fuente, COUNT(*) AS n FROM visitas WHERE dia > ?1 AND evento = 'visita' GROUP BY sitio, fuente ORDER BY n DESC`).bind(desde).all();
+  return { desde, porDia: porDia.results, porFuente: porFuente.results };
+}
