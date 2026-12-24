@@ -167,6 +167,8 @@ export async function log(env: Env, waId: string, quien: 'cliente' | 'bot' | 'du
 export interface CotizacionGuardada {
   ts: string; quien: string; edad: number | null; antiguedad: number | null; barrio: string;
   desde: string; hasta: string; dias: number; total: number; wa?: string;
+  /** Lo que vio el cliente en ese momento (web): desglose, autos libres o por qué no se pudo cotizar. */
+  desglose?: unknown; libres?: string[]; resultado?: string;
 }
 export async function guardarCotizacion(env: Env, c: Omit<CotizacionGuardada, 'ts'>) {
   const lista = await cotizaciones(env);

@@ -359,6 +359,15 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
       FROM contactos_web c LEFT JOIN contactos_baja b ON b.wa = c.wa ORDER BY c.ultima DESC`).all();
     return json({ contactos: r.results });
   }
+  // Todo lo que cotizó en la web un contacto: datos que puso, precio y desglose que vio.
+  const mcc = p.match(/^\/contactos-web\/(\d{8,15})\/cotizaciones$/);
+  if (mcc) {
+    const l = (await cotizaciones(env)).filter((c) => c.wa === mcc[1]).slice(0, 30).map((c) => {
+      const i = parseLocal(c.desde), f = parseLocal(c.hasta);
+      return { ...c, desglose: c.desglose ?? (c.total && i != null && f != null ? cotizar(aj, i, f, c.barrio, undefined, { edad: c.edad, antiguedad: c.antiguedad }) : null) };
+    });
+    return json({ cotizaciones: l });
+  }
   const mc = p.match(/^\/contactos-web\/(\d{8,15})\/(baja|alta|borrar)$/);
   if (mc && req.method === 'POST') {
     const [, wa, accion] = mc;

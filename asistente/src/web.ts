@@ -48,12 +48,20 @@ export async function cotizarPublico(env: Env, b: Record<string, unknown>): Prom
   if (wa.length < 8 || wa.length > 15) return mal('Revisá tu número de WhatsApp.');
   if (b.acepta !== true) return mal('Para cotizar tenés que aceptar que te contactemos por WhatsApp.');
   await guardarContacto(env, wa, nombre, { barrio: p.barrio, desde: fmtLocal(p.i), hasta: fmtLocal(p.f) });
-  if (noLlegamos(aj, p.barrio)) return [{ noLlegamos: true }, 200];
+  const base = { quien: `Web · ${nombre || '+' + wa}`, wa, edad: p.edad, antiguedad: p.antiguedad, barrio: p.barrio, desde: fmtLocal(p.i), hasta: fmtLocal(p.f) };
+  if (noLlegamos(aj, p.barrio)) {
+    await guardarCotizacion(env, { ...base, dias: 0, total: 0, resultado: 'No llegamos a ese barrio' });
+    return [{ noLlegamos: true }, 200];
+  }
   const aviso = problemaDias(aj, p.i, p.f);
-  if (aviso) return mal(aviso);
+  if (aviso) {
+    await guardarCotizacion(env, { ...base, dias: 0, total: 0, resultado: `No se pudo cotizar: ${aviso}` });
+    return mal(aviso);
+  }
   const c = cotizar(aj, p.i, p.f, p.barrio, undefined, { edad: p.edad, antiguedad: p.antiguedad })!;
   const disp = await disponibilidad(env, aj, fmtLocal(p.i), fmtLocal(p.f));
-  await guardarCotizacion(env, { quien: `Web · ${nombre || '+' + wa}`, wa, edad: p.edad, antiguedad: p.antiguedad, barrio: p.barrio, desde: fmtLocal(p.i), hasta: fmtLocal(p.f), dias: c.dias, total: c.total });
+  const libres = disp.filter((x) => x.libres.length > 0).map((x) => x.nombre);
+  await guardarCotizacion(env, { ...base, dias: c.dias, total: c.total, desglose: c, libres, resultado: libres.length ? undefined : 'Sin autos libres para esas fechas' });
   return [{
     total: c.total, totalTexto: money(c.total), dias: c.dias, minimo: c.dias > c.diasReales ? c.minimo : null,
     // Solo el día: la hora la coordina Andrés (entrega entre 11 y 13hr, retiro entre 7 y 9hr).

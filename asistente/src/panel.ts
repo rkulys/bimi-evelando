@@ -416,7 +416,14 @@ async function contactosWeb(){const r=await api('/contactos-web');const l=r.cont
   '<div class="muted" style="font-size:13px">'+c.consultas+' consulta'+(c.consultas>1?'s':'')+' · última '+f(c.ultima)+(u.desde?' · cotizó '+f(u.desde)+' → '+f(u.hasta)+(u.barrio?' en '+esc(u.barrio):''):'')+'</div>'+
   '<div class="row" style="margin-top:6px">'+(c.reservas?'<span class="badge ok">Reservó</span>':'<span class="badge">No reservó</span>')+(c.baja?' <span class="badge bad">BAJA '+f(c.baja)+'</span>':'')+
   ' <button class="btn s" onclick="accionContacto('+k+','+(c.baja?1:0)+')">'+(c.baja?'Quitar baja':'Marcar BAJA')+'</button>'+
-  ' <button class="btn s" onclick="accionContacto('+k+',2)">Borrar</button></div></div>'}).join(''):'Todavía nadie cotizó en la web.'}
+  ' <button class="btn s" onclick="accionContacto('+k+',2)">Borrar</button> <button class="btn s" onclick="detalleContacto('+k+')">🔎 Ver detalle</button></div><div id="cwd'+k+'"></div></div>'}).join(''):'Todavía nadie cotizó en la web.'}
+async function detalleContacto(k){const c=window._cweb[k],box=$('#cwd'+k);if(box.innerHTML){box.innerHTML='';return}box.innerHTML='<div class="muted">Cargando…</div>';
+ const r=await api('/contactos-web/'+c.wa+'/cotizaciones'),l=r.cotizaciones||[];
+ box.innerHTML=l.length?l.map((x,i)=>'<div style="margin-top:10px;padding-top:8px;border-top:1px dashed #ccc"><div style="display:flex;justify-content:space-between;gap:8px"><b>'+f(x.desde)+' → '+f(x.hasta)+'</b><b>'+(x.total?money(x.total):'—')+'</b></div>'+
+  '<div class="muted" style="font-size:13px">Consultó '+f(x.ts)+' · barrio: '+esc(x.barrio||'—')+' · edad: '+(x.edad!=null?x.edad:'—')+' · libreta: '+(x.antiguedad!=null?x.antiguedad+' años':'—')+(x.dias?' · '+x.dias+' días':'')+'</div>'+
+  (x.resultado?'<div class="alerta" style="background:#fff7e0;color:#6b4e00">'+esc(x.resultado)+'</div>':'')+
+  (x.libres&&x.libres.length?'<div class="muted" style="font-size:13px">Le mostró libres: '+x.libres.map(esc).join(', ')+'</div>':'')+desglose(x.desglose)+'</div>').join('')
+  :'<div class="muted" style="margin-top:8px">No hay detalle guardado de sus consultas (las de antes se guardaban sin detalle).</div>'}
 async function accionContacto(k,n){const c=window._cweb[k],a=['baja','alta','borrar'][n];if(n===2&&!confirm('¿Borrar a '+(c.nombre||'+'+c.wa)+' de la lista?'))return;await api('/contactos-web/'+c.wa+'/'+a,{method:'POST',body:{}});contactosWeb()}
 function bajarContactos(){const l=(window._cweb||[]).filter(c=>!c.reservas&&!c.baja);const q=x=>'"'+String(x??'').replace(/"/g,'""')+'"';
  const filas=[['WhatsApp','Nombre','Consultas','Primera','Última','Barrio','Desde','Hasta','Aceptó']].concat(l.map(c=>{let u={};try{u=JSON.parse(c.ultima_cotizacion||'{}')}catch(e){}return ['+'+c.wa,c.nombre,c.consultas,c.primera,c.ultima,u.barrio,u.desde,u.hasta,c.acepta]}));
