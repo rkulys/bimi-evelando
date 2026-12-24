@@ -19,7 +19,7 @@ nav .n{display:block;font-size:20px}
 .ok{background:var(--okbg);color:var(--ok)}.warn{background:var(--warnbg);color:var(--warn)}.bad{background:var(--badbg);color:var(--bad)}
 .btn{border:1px solid #111;background:#111;color:#fff;font:inherit;font-weight:600;padding:10px 14px;border-radius:11px}
 .btn.s{background:#fff;color:#111}.btn.r{background:#fff;color:var(--bad);border-color:var(--bad)}
-.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.row>*{flex:1;min-width:0}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.row>*{flex:1;min-width:0}.row>.i,.row>.badge{flex:0 0 auto;align-self:center;margin:0}.row>.hint{flex:1 0 100%;order:99;margin:2px 0 0}
 input,select,textarea{width:100%;min-width:0;font:inherit;font-size:16px;padding:10px;border:1px solid var(--line);border-radius:10px;background:#fafaf8;color:#111}
 input[type=date],input[type=time],input[type=datetime-local]{-webkit-appearance:none;appearance:none;display:block;min-height:44px;text-align:left}
 input::-webkit-date-and-time-value{text-align:left}
