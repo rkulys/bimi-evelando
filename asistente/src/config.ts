@@ -18,6 +18,7 @@ export interface Ajustes {
   barriosCerca: string[];               // cerca de Pocitos: envío gratis desde diasEnvioGratis
   recargoLejos: Record<string, number>; // barrio alejado → recargo (siempre se cobra)
   barriosNoLlegamos: string[];
+  diasCerrados: string[];              // "MM-DD": no hay entregas ni devoluciones; un alquiler que los incluya lleva el mínimo de fiestas
   soloDiasHabiles: boolean;             // entregas y devoluciones solo de lunes a viernes
   toleranciaHoras: number;
   horaDevolucion: string;               // hora habitual de retiro del auto ("08:00")
@@ -65,6 +66,7 @@ export const AJUSTES_DEFAULT: Ajustes = {
     'Lezica': 1000, 'Manga': 1000, 'Punta de Rieles': 1000, 'Bañados de Carrasco': 1000,
   },
   barriosNoLlegamos: [],
+  diasCerrados: ['12-24', '12-25', '12-31', '01-01'],
   soloDiasHabiles: true,
   toleranciaHoras: 3,
   horaDevolucion: '08:00',
