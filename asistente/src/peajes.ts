@@ -47,6 +47,9 @@ export function detectarPasadas(puntos: Punto[], peajes: Peaje[]): Pasada[] {
   return out;
 }
 
+/** Solo avisa si pasó más de 10 km/h por encima de la máxima (el GPS es aproximado). */
+export const MARGEN_RADAR = 10;
+
 export interface Exceso { radar: Radar; t: number; v: number; gps: Punto }
 
 /**
@@ -64,7 +67,7 @@ export function detectarExcesos(puntos: Punto[], radares: Radar[] = RADARES): Ex
       if (s.largo > 3000 || s.d > 50) continue;
       const cerca = s.u < 0.5 ? a : b, dCerca = s.largo * (s.u < 0.5 ? s.u : 1 - s.u);
       if (dCerca > 400 || cerca.v == null) continue;
-      if (cerca.v > rd.max) crudas.push({ radar: rd, t: Math.round(a.t + s.u * (b.t - a.t)), v: cerca.v, gps: cerca });
+      if (cerca.v > rd.max + MARGEN_RADAR) crudas.push({ radar: rd, t: Math.round(a.t + s.u * (b.t - a.t)), v: cerca.v, gps: cerca });
     }
   }
   crudas.sort((a, b) => a.t - b.t);
