@@ -2,6 +2,7 @@
 // La lista de peajes (nombre, ruta, km y ubicación) está en D1, config 'peajes', armada con la lista oficial
 // y la ubicación de cada cabina en OpenStreetMap. Wialon solo da el recorrido del auto.
 import type { Env } from './db';
+import { RADARES, type Radar } from './radares';
 
 const API = 'https://hst-api.wialon.com/wialon/ajax.html';
 
@@ -44,6 +45,30 @@ export function detectarPasadas(puntos: Punto[], peajes: Peaje[]): Pasada[] {
     out.push(c);
   }
   return out;
+}
+
+export interface Exceso { radar: Radar; t: number; v: number; gps: Punto }
+
+/**
+ * Pasadas por radares fijos por encima de la velocidad máxima. Usa la velocidad que marcó el GPS
+ * en la posición más cercana al radar (tiene que estar a menos de 400 m; si no, no se puede saber).
+ * El mismo radar dentro de 10 minutos es una sola pasada. La velocidad del GPS es aproximada.
+ */
+export function detectarExcesos(puntos: Punto[], radares: Radar[] = RADARES): Exceso[] {
+  const pts = [...puntos].sort((a, b) => a.t - b.t);
+  const crudas: Exceso[] = [];
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i], b = pts[i + 1] ?? a;
+    for (const rd of radares) {
+      const s = distSegmento(rd, a, b);
+      if (s.largo > 3000 || s.d > 50) continue;
+      const cerca = s.u < 0.5 ? a : b, dCerca = s.largo * (s.u < 0.5 ? s.u : 1 - s.u);
+      if (dCerca > 400 || cerca.v == null) continue;
+      if (cerca.v > rd.max) crudas.push({ radar: rd, t: Math.round(a.t + s.u * (b.t - a.t)), v: cerca.v, gps: cerca });
+    }
+  }
+  crudas.sort((a, b) => a.t - b.t);
+  return crudas.filter((c, i) => !crudas.slice(0, i).some((q) => q.radar === c.radar && c.t - q.t < 10 * 60));
 }
 
 async function llamar<T>(svc: string, params: unknown, sid?: string): Promise<T> {
@@ -107,6 +132,7 @@ export async function peajesDe(env: Env, autoId: string, inicio: string, fin: st
     }
     if (!unidades.length) throw new Error('No encontré el GPS de este auto en Wialon.');
     const todas: Pasada[] = [];
+    const excesos: Exceso[] = [];
     let km: number | null = null;
     let leidos = 0, ultimoError: Error | null = null;
     for (const u of unidades) {
@@ -117,6 +143,7 @@ export async function peajesDe(env: Env, autoId: string, inicio: string, fin: st
       leidos++;
       const pts = m.messages.filter((x) => x.pos).map((x) => ({ t: x.t, lat: x.pos!.y, lon: x.pos!.x, v: x.pos!.s }));
       todas.push(...detectarPasadas(pts, peajes));
+      excesos.push(...detectarExcesos(pts));
       // Km: si el auto tiene dos GPS, se queda con el que marcó más (son aproximados, no se cobran).
       if (pts.length > 1) km = Math.max(km ?? 0, kmRecorridos(pts));
       await llamar('messages/unload', {}, eid).catch(() => {});
@@ -125,12 +152,16 @@ export async function peajesDe(env: Env, autoId: string, inicio: string, fin: st
     // Si el auto tiene dos GPS, la misma pasada aparece dos veces: se junta.
     todas.sort((a, b) => a.t - b.t);
     const pasadas = todas.filter((p, i) => !todas.slice(0, i).some((q) => q.peaje === p.peaje && Math.abs(q.t - p.t) < 20 * 60));
+    excesos.sort((a, b) => a.t - b.t);
+    const radares = excesos.filter((p, i) => !excesos.slice(0, i).some((q) => q.radar === p.radar && Math.abs(q.t - p.t) < 10 * 60));
     const local = (t: number) => new Date((t - 3 * 3600) * 1000).toISOString().slice(0, 16);
     const de = (n: string) => peajes.find((x) => x.nombre === n)!;
     return {
       pasadas: pasadas.map((p) => ({ peaje: p.peaje, ruta: de(p.peaje).ruta, km: de(p.peaje).km, ts: local(p.t),
         // El punto real que mandó el GPS más cerca de la cabina: sirve de prueba (se abre en el mapa).
         gps: { ts: local(p.gps.t).replace('T', ' ') + ':' + new Date(p.gps.t * 1000).toISOString().slice(17, 19), lat: +p.gps.lat.toFixed(6), lon: +p.gps.lon.toFixed(6), v: p.gps.v ?? null } })),
+      radares: radares.map((x) => ({ lugar: x.radar.lugar, max: x.radar.max, origen: x.radar.origen, v: Math.round(x.v), ts: local(x.t), gps: { lat: +x.gps.lat.toFixed(6), lon: +x.gps.lon.toFixed(6) } })),
+      radaresConocidos: RADARES.length,
       gps: { leidos, total: unidades.length },
       peajesConocidos: new Set(peajes.map((x) => x.nombre.replace(/\s*\(.*\)$/, ''))).size, km,
       desde: inicio.slice(0, 16), hasta: fin.slice(0, 16), hastaAhora: aUnix(fin) > Math.floor(Date.now() / 1000),
