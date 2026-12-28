@@ -469,7 +469,19 @@ function pasoHTML(r){const q="'"+r.id+"'",fal=Math.max(0,debe(r)-(r.pagado||0)),
  const rec=r.recibido?lado('✓ Auto recibido · '+fh(r.recibido),B('Deshacer','marca('+q+',\\'recibido\\',1)','s mini')):'';
  const atr=!r.recibido&&D.ahora.slice(0,10)>r.fin.slice(0,10);
  const tit=r.recibido?(r.peajes_det&&!fal?'✓ Alquiler terminado':'✓ Auto recibido · '+fh(r.recibido)):'🔑 '+(atr?'Atrasado: no devolvió el auto':termino?'Recibir el auto':'En alquiler')+' · devuelve '+fh(r.fin);
- return card(tit,esc([auto(r.auto_id),r.direccion,r.barrio].filter(Boolean).join(' · ')),ent+rec+lin,main,termino&&!r.recibido?B('✓ Ya lo recibí','marca('+q+',\\'recibido\\')'):'')}
+ return card(tit,esc([auto(r.auto_id),r.direccion,r.barrio].filter(Boolean).join(' · ')),ent+rec+lin,main,(r.recibido?'':B('➕ Extender','extender('+q+')'))+(termino&&!r.recibido?B('✓ Ya lo recibí','marca('+q+',\\'recibido\\')'):''))}
+function extender(id){const r=D.reservas.find(x=>x.id===id)||{};window._ext={id,dias:0};
+ modal('<h3>➕ Extender el alquiler</h3><div class="muted">Hoy devuelve el '+f(r.fin)+'. ¿Cuántos días más?</div><div class="row">'+[1,2,3].map(n=>'<button class="btn s" id="ext'+n+'" onclick="extDias('+n+')">'+n+' día'+(n>1?'s':'')+'</button>').join('')+
+  '<input id="extn" type="number" min="1" max="60" placeholder="Otro" oninput="this.value&&extDias(+this.value,1)" style="margin:0"></div><div id="extres"></div><div class="row"><button class="btn" id="extok" onclick="extGuardar()" disabled>Extender</button><button class="btn s" onclick="cerrar()">Cancelar</button></div>')}
+async function extDias(n,otro){if(!(n>=1))return;window._ext.dias=n;[1,2,3].forEach(k=>{const b=$('#ext'+k);if(b)b.className='btn '+(k===n&&!otro?'':'s')});if(!otro)$('#extn').value='';
+ const x=await api('/reservas/'+window._ext.id+'/extender',{method:'POST',body:{dias:n,preview:true}});if(x.error){$('#extres').innerHTML='<div class="alerta">'+esc(x.error)+'</div>';return}
+ $('#extres').innerHTML='<div class="pasos"><div class="dsg"><span>Nueva devolución</span><b>'+f(x.nuevoFin)+'</b></div><div class="dsg"><span>'+n+' día'+(n>1?'s':'')+' de alquiler</span><b>'+money(x.alquiler)+'</b></div>'+(x.extraJoven?'<div class="dsg"><span>Extra conductor joven o libreta nueva</span><b>'+money(x.extraJoven)+'</b></div>':'')+'<div class="dsg"><span>Total de la reserva ahora</span><b>'+money(x.totalActual)+'</b></div></div>'+
+  (x.problema?'<div class="alerta">⚠️ '+esc(x.problema)+'</div>':'')+(x.choca?'<div class="alerta">⛔ '+esc(x.choca)+'</div>':'')+
+  L('A cobrar por la extensión','Lo que calcula el sistema. Podés cambiarlo si le ofreciste otro precio: se suma al total y a lo que falta cobrar.')+'<input id="extm" type="number" value="'+x.sugerido+'" oninput="extTot()"><div class="muted" id="exttot"></div>';
+ window._ext.tot=x.totalActual;extTot();$('#extok').disabled=!!x.choca}
+function extTot(){const m=+$('#extm').value||0;$('#exttot').textContent='El total queda en '+money(window._ext.tot+m)+'.'}
+async function extGuardar(){const e=window._ext;if(!e.dias)return;const m=$('#extm').value;const r=await api('/reservas/'+e.id+'/extender',{method:'POST',body:{dias:e.dias,monto:m===''?'':+m}});if(r.error)return alert(r.error);
+ cerrar();await cargar();verReserva(e.id);toast('Extendido '+e.dias+' día'+(e.dias>1?'s':'')+' ✓')}
 async function marca(id,tipo,deshacer){const r=await api('/reservas/'+id+'/marca',{method:'POST',body:{tipo,deshacer:!!deshacer}});if(r.error)return alert(r.error);
  await cargar();verReserva(id);if(!deshacer)toast(tipo==='entregado'?'Marcado como entregado ✓':'Marcado como recibido ✓',async()=>{await api('/reservas/'+id+'/marca',{method:'POST',body:{tipo,deshacer:true}});await cargar();verReserva(id)})}
 function gracias(id){const r=D.reservas.find(x=>x.id===id)||{},n=(r.nombre||'').trim().split(' ')[0];
