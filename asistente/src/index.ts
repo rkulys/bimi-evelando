@@ -220,7 +220,10 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
       ...Object.fromEntries((await env.DB.prepare(`SELECT tipo, ts FROM marcas WHERE reserva_id=?1`).bind(r.id).all<{ tipo: string; ts: string }>()).results.map((x) => [x.tipo, x.ts])),
     })));
     const chats = (await env.DB.prepare(`SELECT * FROM chats ORDER BY ultimo DESC LIMIT 300`).all()).results;
-    const avisos = (await env.DB.prepare(`SELECT texto, ts FROM mensajes WHERE wa_id='duena' AND ts >= ?1 ORDER BY id DESC LIMIT 20`).bind(fmtLocal(ahoraLocal() - DAY)).all()).results;
+    // El aviso «📅 Mañana» de un día anterior ya habla de hoy (está en Hoy): no se muestra más.
+    const hoyTxt = fmtLocal(ahoraLocal()).slice(0, 10);
+    const avisos = ((await env.DB.prepare(`SELECT texto, ts FROM mensajes WHERE wa_id='duena' AND ts >= ?1 ORDER BY id DESC LIMIT 20`).bind(fmtLocal(ahoraLocal() - DAY)).all()).results as { texto: string; ts: string }[])
+      .filter((a) => !(a.texto.startsWith('📅 Mañana') && a.ts.slice(0, 10) < hoyTxt));
     return json({ reservas: conDocs, chats, avisos, autos: await autos(env), ajustes: aj, ahora: fmtLocal(ahoraLocal()), calUrl: `${env.PUBLIC_URL}/cal/${env.CAL_TOKEN}.ics`, copiloto: enCopiloto(env), wialon: await wialonConectado(env) });
   }
   if ((m = /^\/doc\/([\w-]+)$/.exec(p))) return servirDoc(env, m[1]);
