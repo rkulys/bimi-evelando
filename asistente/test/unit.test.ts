@@ -212,6 +212,7 @@ describe('radares', () => {
   it('no avisa si iba dentro del límite o lejos del radar', async () => {
     const { detectarExcesos } = await import('../src/peajes');
     expect(detectarExcesos(pista(55), [rd]).length).toBe(0);
+    expect(detectarExcesos(pista(68), [rd]).length).toBe(0);
     expect(detectarExcesos(pista(90).map((p) => ({ ...p, lat: -34.91 })), [rd]).length).toBe(0);
   });
 });
