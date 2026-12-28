@@ -36,10 +36,24 @@ export function incluyeFiesta(aj: Ajustes, inicio: number, fin: number): boolean
   return false;
 }
 
+/** Precio de un día de alquiler (el bloque de 24 h que arranca en t): fechas especiales, después
+ *  viernes/sábado/domingo/feriado al precio de fin de semana, y si no el de lunes a jueves. */
+export function precioDelDia(aj: Ajustes, t: number, modeloId?: string | null): { precio: number; tipo: 'especial' | 'finde' | 'semana' } {
+  const esp = aj.especiales[mmdd(t)];
+  if (esp != null) return { precio: Number(esp), tipo: 'especial' };
+  const m = aj.modelos.find((x) => x.id === modeloId);
+  const semana = m?.precioDia ?? aj.precioDia;
+  const finde = aj.precioFinde;
+  const dow = new Date(t).getUTCDay();
+  const feriado = (aj.feriados ?? []).some((f) => f === mmdd(t) || f === new Date(t).toISOString().slice(0, 10));
+  if (finde != null && finde > 0 && (dow === 5 || dow === 6 || dow === 0 || feriado)) return { precio: finde, tipo: 'finde' };
+  return { precio: semana, tipo: 'semana' };
+}
+
 export interface Cotizacion {
   diasReales: number; dias: number; minimo: number;
   alquiler: number; envio: number; recargo: number; total: number;
-  diasEspeciales: number; envioGratisPosible: boolean; extraJoven: number; precioDia: number; descuento: number; descuentoPct: number;
+  diasEspeciales: number; diasFinde: number; precioFinde: number | null; envioGratisPosible: boolean; extraJoven: number; precioDia: number; descuento: number; descuentoPct: number;
 }
 export interface Conductor { edad?: number | null; antiguedad?: number | null }
 
@@ -57,10 +71,11 @@ export function cotizar(aj: Ajustes, inicio: number, fin: number, barrio?: strin
   const minimo = incluyeFiesta(aj, inicio, fin) ? Math.max(aj.minDias, aj.minDiasFiestas) : aj.minDias;
   const dias = Math.max(diasReales, minimo || 1);
   const base = aj.modelos.find((m) => m.id === modeloId)?.precioDia ?? aj.precioDia;
-  let alquiler = 0, diasEspeciales = 0;
+  let alquiler = 0, diasEspeciales = 0, diasFinde = 0;
   for (let i = 0; i < dias; i++) {
-    const esp = aj.especiales[mmdd(inicio + i * DAY)];
-    if (esp != null) { alquiler += Number(esp); diasEspeciales++; } else alquiler += base;
+    const d = precioDelDia(aj, inicio + i * DAY, modeloId);
+    alquiler += d.precio;
+    if (d.tipo === 'especial') diasEspeciales++; else if (d.tipo === 'finde') diasFinde++;
   }
   const envioGratisPosible = dias >= aj.diasEnvioGratis;
   const envio = envioGratisPosible && esCerca(aj, barrio) ? 0 : aj.envio;
@@ -70,16 +85,15 @@ export function cotizar(aj: Ajustes, inicio: number, fin: number, barrio?: strin
   // Alquiler largo: un % de descuento sobre el total desde descuentoLargoDias días.
   const descuentoPct = aj.descuentoLargoPct > 0 && aj.descuentoLargoDias > 0 && dias >= aj.descuentoLargoDias ? aj.descuentoLargoPct : 0;
   const descuento = Math.round((bruto * descuentoPct) / 100);
-  return { diasReales, dias, minimo, alquiler, envio, recargo, total: bruto - descuento, diasEspeciales, envioGratisPosible, extraJoven, precioDia: base, descuento, descuentoPct };
+  return { diasReales, dias, minimo, alquiler, envio, recargo, total: bruto - descuento, diasEspeciales, diasFinde, precioFinde: diasFinde ? aj.precioFinde : null, envioGratisPosible, extraJoven, precioDia: base, descuento, descuentoPct };
 }
 
 /** Extender un alquiler N días desde su devolución: lo que corresponde cobrar de más (días al precio de cada
- *  día, con fechas especiales y extra por conductor joven; sin envío) y si la nueva devolución cae en un día
+ *  día: semana, fin de semana/feriado y fechas especiales; y extra por conductor joven; sin envío) y si la nueva devolución cae en un día
  *  sin devoluciones. */
 export function extension(aj: Ajustes, fin: number, dias: number, modeloId?: string | null, conductor: Conductor = {}) {
-  const base = aj.modelos.find((m) => m.id === modeloId)?.precioDia ?? aj.precioDia;
   let alquiler = 0;
-  for (let i = 0; i < dias; i++) { const esp = aj.especiales[mmdd(fin + i * DAY)]; alquiler += esp != null ? Number(esp) : base; }
+  for (let i = 0; i < dias; i++) alquiler += precioDelDia(aj, fin + i * DAY, modeloId).precio;
   const extraJoven = llevaExtra(aj, conductor) ? aj.extraJovenPorDia * dias : 0;
   const nuevoFin = fin + dias * DAY;
   const dow = new Date(nuevoFin).getUTCDay();
