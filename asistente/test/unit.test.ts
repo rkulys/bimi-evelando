@@ -216,3 +216,24 @@ describe('radares', () => {
     expect(detectarExcesos(pista(90).map((p) => ({ ...p, lat: -34.91 })), [rd]).length).toBe(0);
   });
 });
+
+describe('precio lunes a jueves / fin de semana', () => {
+  const aj = { ...AJUSTES_DEFAULT, precioDia: 2200, precioFinde: 2800, especiales: {}, diasCerrados: [], feriados: ['07-18'] };
+  const t = (s: string) => Date.parse(s + ':00Z');
+  it('cobra cada día a su precio', () => {
+    // Jue 14/1 11:30 → dom 17/1 → lun 18/1 8:00: jue (2200) + vie, sáb, dom (2800)
+    const c = cotizar(aj, t('2027-01-14T11:30'), t('2027-01-18T08:00'), null)!;
+    expect(c.dias).toBe(4);
+    expect(c.alquiler).toBe(2200 + 3 * 2800);
+    expect(c.diasFinde).toBe(3);
+  });
+  it('lunes a jueves al precio de semana', () => {
+    const c = cotizar(aj, t('2027-01-11T11:30'), t('2027-01-14T08:00'), null)!;
+    expect(c.alquiler).toBe(3 * 2200);
+  });
+  it('feriado al precio de fin de semana; sin precio de finde, todo igual', () => {
+    expect(cotizar(aj, t('2027-07-19T11:30'), t('2027-07-22T08:00'), null)!.alquiler).toBe(3 * 2200);
+    expect(cotizar(aj, t('2027-07-18T11:30'), t('2027-07-21T08:00'), null)!.alquiler).toBe(2800 + 2 * 2200);
+    expect(cotizar({ ...aj, precioFinde: null }, t('2027-01-14T11:30'), t('2027-01-18T08:00'), null)!.alquiler).toBe(4 * 2200);
+  });
+});

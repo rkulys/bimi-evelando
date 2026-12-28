@@ -6,7 +6,9 @@ export interface Ajustes {
   nombreHumano: string;                 // quien aprueba las reservas
   botActivo: boolean;
   modelos: Modelo[];
-  precioDia: number;
+  precioDia: number;                    // de lunes a jueves
+  precioFinde: number | null;           // viernes, sábado, domingo y feriados (vacío = igual que precioDia)
+  feriados: string[];                   // "MM-DD" todos los años o "AAAA-MM-DD" (Carnaval, Turismo): cobran precioFinde
   precioPeaje: number;                  // lo que se cobra por cada pasada por un peaje (SUCIVE)
   especiales: Record<string, number>;   // "MM-DD" → precio de ese día
   minDias: number;
@@ -49,6 +51,8 @@ export const AJUSTES_DEFAULT: Ajustes = {
     { id: 'alto', nombre: 'Suzuki Alto' },
   ],
   precioDia: 2500,
+  precioFinde: null,
+  feriados: ['01-01', '01-06', '05-01', '06-19', '07-18', '08-25', '10-12', '11-02', '12-25'],
   precioPeaje: 232,
   especiales: { '12-24': 3000, '12-31': 3000 },
   minDias: 3,
