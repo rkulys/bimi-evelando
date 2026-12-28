@@ -198,3 +198,20 @@ describe('cotizador de la web', () => {
     expect(typeof leerPedido({ ...base, desde: '2026-01-02' }, '08:00')).toBe('string'); // en el pasado
   });
 });
+
+describe('radares', () => {
+  const rd = { lat: -34.9, lon: -56.15, max: 60, lugar: 'Av. Ejemplo', origen: 'radar' as const, gestion: '' };
+  // Puntos cada ~220 m hacia el este, pasando por el radar.
+  const pista = (v: number) => [0, 1, 2, 3, 4].map((i) => ({ t: 1000 + i * 10, lat: -34.9, lon: -56.1544 + i * 0.0022, v }));
+  it('avisa si pasó más rápido que la máxima', async () => {
+    const { detectarExcesos } = await import('../src/peajes');
+    const r = detectarExcesos(pista(82), [rd]);
+    expect(r.length).toBe(1);
+    expect(r[0].v).toBe(82);
+  });
+  it('no avisa si iba dentro del límite o lejos del radar', async () => {
+    const { detectarExcesos } = await import('../src/peajes');
+    expect(detectarExcesos(pista(55), [rd]).length).toBe(0);
+    expect(detectarExcesos(pista(90).map((p) => ({ ...p, lat: -34.91 })), [rd]).length).toBe(0);
+  });
+});
