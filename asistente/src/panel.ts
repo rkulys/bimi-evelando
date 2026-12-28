@@ -45,7 +45,7 @@ h2.sec .tg{display:inline-flex;align-items:center;justify-content:center;width:2
 .cal .n0{color:#c0392b;font-weight:700}.cal .nn{font-weight:600}.cal .nz{color:#ccc}
 .cal .bg{border-left:1px solid #eee}
 .cal i{display:flex;align-items:center;font-style:normal;z-index:2;height:20px;border-radius:5px;color:#fff;font-size:11px;padding:0 4px;overflow:hidden;text-overflow:ellipsis;justify-content:flex-start;cursor:pointer;margin:0 1px}
-.cal i.c{background:#2fa463}.cal i.p{background:#f0a531}
+.cal i.c{background:#2fa463}.cal i.p{background:#f0a531}.cal i.f{background:#4a8fd6}.cal i.t{background:#b9bdc2;color:#333}.tira i.f{background:#4a8fd6}.tira i.t{background:#b9bdc2}
 .cal .cm{justify-content:flex-start;font-weight:700;font-size:12px;color:#1a63d6;text-transform:uppercase;letter-spacing:.04em;border-left:2px solid #1a63d6;padding-left:5px;overflow:hidden}
 .pgc{border-bottom:1px solid #f0f0ec}.pgc:last-child{border-bottom:0}.pgc summary{display:flex;gap:10px;align-items:center;padding:10px 0;cursor:pointer;list-style:none}.pgc summary::-webkit-details-marker{display:none}.pgc summary::after{content:'▾';color:#999;font-size:14px}.pgc[open] summary::after{content:'▴'}.pgc[open]{padding-bottom:6px}
 .calnav{display:flex;gap:6px;align-items:center;margin:0 0 8px}
@@ -214,6 +214,8 @@ function toast(t,undo){document.getElementById('toast')?.remove();clearTimeout(w
  if(undo)d.querySelector('button').onclick=async()=>{d.remove();await undo();toast('Deshecho ✓')};document.body.appendChild(d);window._tt=setTimeout(()=>d.remove(),undo?8000:2500)}
 function vacio(t,s){return '<div class="card vacio"><b>'+t+'</b>'+(s||'')+'</div>'}
 // Pantalla de inicio: lo que hay que hacer hoy, cada cosa con su botón.
+// Color de la barra: gris si ya devolvió (marcado o ya pasó la fecha), verde si tiene el auto, azul si falta entregar.
+function claseR(r){if(r.estado!=='confirmada')return 'p';if(r.recibido||r.fin<D.ahora)return 't';return r.entregado||r.inicio<=D.ahora?'c':'f'}
 function hoyTareas(){const hoy=D.ahora.slice(0,10),man=iso(new Date(ms(hoy+'T00:00')+864e5)),T=[],M=[],act=D.reservas.filter(r=>ACT.includes(r.estado));
  const nm=r=>esc(r.nombre||'+'+r.wa_id),dir=r=>esc(auto(r.auto_id))+(r.direccion?' · '+esc([r.direccion,r.barrio].filter(Boolean).join(', ')):''),q=r=>"'"+r.id+"'",fal=r=>Math.max(0,debe(r)-(r.pagado||0));
  const fh=s=>f(s).slice(0,-5)+hr(s.slice(11,16)),add=(L,ic,t,s,btn,fn)=>L.push({ic,t,s,btn,fn});
@@ -277,7 +279,7 @@ function agenda(act){const hoy=D.ahora.slice(0,10),lim=ms(hoy+'T00:00')+14*864e5
  return '<div class="card" style="padding:4px 14px 8px">'+h+'</div>'}
 function tira(rs){const t0=ms(D.ahora.slice(0,10)+'T00:00'),span=30*864e5;
  return '<div class="tira">'+rs.map(r=>{const a=Math.max(0,(ms(r.inicio)-t0)/span*100),b=Math.min(100,(ms(r.fin)-t0)/span*100);if(b<=0||a>=100)return '';
-  return '<i class="'+(r.estado==='confirmada'?'c':'p')+'" style="left:'+a.toFixed(2)+'%;width:'+Math.max(1.5,b-a).toFixed(2)+'%" title="'+esc(r.nombre||'')+'" onclick="verReserva(\\''+r.id+'\\')"></i>'}).join('')+'</div><div class="tiraeje"><span>hoy</span><span>1 sem</span><span>2 sem</span><span>3 sem</span><span>30 días</span></div>'}
+  return '<i class="'+claseR(r)+'" style="left:'+a.toFixed(2)+'%;width:'+Math.max(1.5,b-a).toFixed(2)+'%" title="'+esc(r.nombre||'')+'" onclick="verReserva(\\''+r.id+'\\')"></i>'}).join('')+'</div><div class="tiraeje"><span>hoy</span><span>1 sem</span><span>2 sem</span><span>3 sem</span><span>30 días</span></div>'}
 let CALD=+(localStorage.getItem('cald')||14),CALO=0,CALG=false;
 function calMover(n){CALO=n?CALO+n:0;rerender();if(CALG)calAmpliar(true)}
 function calDias(n){CALD=+n;localStorage.setItem('cald',n);rerender();if(CALG)calAmpliar(true)}
@@ -299,16 +301,16 @@ function calendario(){const hoy=D.ahora.slice(0,10),t0=ms(hoy+'T00:00')+CALO*864
  h+=fila(5,'🔑 Devol.',d=>num(rs.filter(r=>r.fin.slice(0,10)===d).length));
  D.autos.forEach((a,k)=>{const row=6+k;h+=fila(row,esc(a.nombre),()=>'');
   rs.filter(r=>r.auto_id===a.id&&r.inicio.slice(0,10)<=ultimo&&r.fin.slice(0,10)>=dias[0]).forEach(r=>{const c1=col(r.inicio,false),c2=Math.max(c1+1,col(r.fin,true));
-   h+='<i class="'+(r.estado==='confirmada'?'c':'p')+'" style="grid-row:'+row+';grid-column:'+c1+' / '+c2+'" title="'+esc((r.nombre||r.wa_id)+' · '+f(r.inicio)+' → '+f(r.fin))+'" onclick="verReserva(\\''+r.id+'\\')">'+esc((r.nombre||r.wa_id||'').split(' ')[0])+'</i>'})});
+   h+='<i class="'+claseR(r)+'" style="grid-row:'+row+';grid-column:'+c1+' / '+c2+'" title="'+esc((r.nombre||r.wa_id)+' · '+f(r.inicio)+' → '+f(r.fin))+'" onclick="verReserva(\\''+r.id+'\\')">'+esc((r.nombre||r.wa_id||'').split(' ')[0])+'</i>'})});
  const desde=new Date(t0).toISOString().slice(0,10);
  return '<div class="calnav"><button class="btn s" onclick="calMover(-7)">◀</button><button class="btn s" onclick="calMover(0)">Hoy</button><button class="btn s" onclick="calMover(7)">▶</button><span class="muted" style="flex:1">'+fMes(desde)+' → '+fMes(ultimo)+'</span><select onchange="calDias(this.value)" style="width:auto"><option value="14"'+(N===14?' selected':'')+'>14 días</option><option value="30"'+(N===30?' selected':'')+'>30 días</option><option value="60"'+(N===60?' selected':'')+'>60 días</option></select>'+(CALG?'<button class="btn" onclick="calAmpliar(false)">✕ Cerrar</button>':'<button class="btn s" title="Ver el calendario en toda la pantalla" onclick="calAmpliar(true)">⛶ Ampliar</button>')+'</div>'+
   '<div class="cal" style="grid-template-columns:'+(CALG?140:88)+'px repeat('+(2*N)+',minmax(17px,1fr))">'+h+'</div>'+
-  '<div class="ley" style="margin:6px 4px 0"><b style="background:#2fa463;margin-left:0"></b>confirmada<b style="background:#f0a531"></b>pendiente · Libres = autos sin alquiler ese día (el de devolución cuenta libre) · tocá una barra para abrirla</div>'}
+  '<div class="ley" style="margin:6px 4px 0"><b style="background:#2fa463;margin-left:0"></b>en curso<b style="background:#4a8fd6"></b>confirmada, por entregar<b style="background:#b9bdc2"></b>ya devuelta<b style="background:#f0a531"></b>pendiente · Libres = autos sin alquiler ese día (el de devolución cuenta libre) · tocá una barra para abrirla</div>'}
 function reservas(){const cmp=(a,b)=>a[ORD].localeCompare(b[ORD]);
  const act=D.reservas.filter(r=>ACT.includes(r.estado)&&r.fin>=D.ahora).sort(cmp);
  const otras=D.reservas.filter(r=>!act.includes(r)).sort((a,b)=>b.inicio.localeCompare(a.inicio));
  const ocup=D.autos.filter(a=>act.some(r=>r.auto_id===a.id)),lib=D.autos.filter(a=>!ocup.includes(a));
- const porAuto=(ocup.length?'<div class="ley" style="margin:0 4px 6px"><b style="background:#2fa463;margin-left:0"></b>confirmada<b style="background:#f0a531"></b>pendiente · próximos 30 días</div>':'')+ocup.map(a=>{const rs=act.filter(r=>r.auto_id===a.id);
+ const porAuto=(ocup.length?'<div class="ley" style="margin:0 4px 6px"><b style="background:#2fa463;margin-left:0"></b>en curso<b style="background:#4a8fd6"></b>confirmada, por entregar<b style="background:#b9bdc2"></b>ya devuelta<b style="background:#f0a531"></b>pendiente · próximos 30 días</div>':'')+ocup.map(a=>{const rs=act.filter(r=>r.auto_id===a.id);
   return '<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><h3>'+esc(a.nombre)+'</h3><span class="muted">'+rs.length+' reserva'+(rs.length>1?'s':'')+'</span></div>'+tira(rs)+
   rs.map(filaR).join('')+'</div>'}).join('')+(lib.length?'<div class="card"><div class="muted" style="margin-bottom:8px">Sin reservas</div><div class="libres">'+lib.map(a=>'<span>'+esc(a.nombre)+'</span>').join('')+'</div></div>':'');
  $('#main').innerHTML='<div class="barra"><span class="muted">Ordenar por</span><select onchange="cambiarOrden(this.value)"><option value="inicio"'+(ORD==='inicio'?' selected':'')+'>Fecha de entrega</option><option value="fin"'+(ORD==='fin'?' selected':'')+'>Fecha de devolución</option></select><button class="btn" onclick="abrirNueva()">＋ Nueva</button></div>'+
