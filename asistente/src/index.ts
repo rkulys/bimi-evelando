@@ -9,7 +9,7 @@ import { PANEL_HTML } from './panel';
 import { guardarTokenWialon, peajesDe, wialonConectado } from './peajes';
 import { servirAudio, servirMcp, waDe, type LlamarApi } from './mcp';
 import { LOGO_PNG, LOGO_192, LOGO_512 } from './logo';
-import { cotizar, problemaDias } from './precio';
+import { cotizar, extension, problemaDias } from './precio';
 import { barriosPublicos, cotizarPublico, eventoPublico, resumenVisitas } from './web';
 import { enviarTexto, firmaValida, leerWebhook } from './whatsapp';
 import { leerReservaPegada, revisarCompleta } from './agente';
@@ -308,6 +308,26 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
       res.reserva.pagado = Number(body.sena); res.reserva.pago_nota = 'Seña';
     }
     return json(res, res.ok ? 200 : 400);
+  }
+  // Extender un alquiler: preview=true solo calcula; si no, mueve la devolución y suma lo cobrado de más.
+  if ((m = /^\/reservas\/([\w-]+)\/extender$/.exec(p)) && req.method === 'POST') {
+    const r = await reserva(env, m[1]);
+    if (!r) return json({ error: 'No existe' }, 404);
+    const dias = Math.round(Number(body.dias));
+    if (!(dias >= 1 && dias <= 60)) return json({ error: 'Poné cuántos días (1 a 60).' }, 400);
+    const f = parseLocal(r.fin)!;
+    const a = (await autos(env)).find((x) => x.id === r.auto_id);
+    const e = extension(aj, f, dias, a?.modelo, { edad: r.edad, antiguedad: r.antiguedad });
+    const choca = (await ocupadas(env, r.fin, fmtLocal(e.nuevoFin), r.id)).find((x) => x.auto_id === r.auto_id);
+    const info = { nuevoFin: fmtLocal(e.nuevoFin), sugerido: e.sugerido, alquiler: e.alquiler, extraJoven: e.extraJoven, problema: e.problema,
+      choca: choca ? `Ese auto ya está reservado desde ${choca.inicio.replace('T', ' ')} (${choca.nombre ?? ''}).` : null, totalActual: r.total ?? 0 };
+    if (body.preview) return json(info);
+    if (choca) return json({ error: info.choca }, 400);
+    const monto = body.monto === '' || body.monto == null ? e.sugerido : Math.round(Number(body.monto));
+    if (!(monto >= 0)) return json({ error: 'Monto inválido' }, 400);
+    const nota = `Extendido ${dias} día${dias > 1 ? 's' : ''} hasta ${humano(e.nuevoFin)} (+${money(monto)}) el ${fmtLocal(ahoraLocal()).replace('T', ' ')}.`;
+    await actualizarReserva(env, r.id, { fin: fmtLocal(e.nuevoFin), dias: (r.dias ?? 0) + dias, total: (r.total ?? 0) + monto, notas: [r.notas, nota].filter(Boolean).join('\n') });
+    return json({ ok: true, reserva: await reserva(env, r.id) });
   }
   if ((m = /^\/reservas\/([\w-]+)$/.exec(p)) && req.method === 'PUT') {
     const r = await reserva(env, m[1]);

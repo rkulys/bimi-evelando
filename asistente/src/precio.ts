@@ -72,3 +72,18 @@ export function cotizar(aj: Ajustes, inicio: number, fin: number, barrio?: strin
   const descuento = Math.round((bruto * descuentoPct) / 100);
   return { diasReales, dias, minimo, alquiler, envio, recargo, total: bruto - descuento, diasEspeciales, envioGratisPosible, extraJoven, precioDia: base, descuento, descuentoPct };
 }
+
+/** Extender un alquiler N días desde su devolución: lo que corresponde cobrar de más (días al precio de cada
+ *  día, con fechas especiales y extra por conductor joven; sin envío) y si la nueva devolución cae en un día
+ *  sin devoluciones. */
+export function extension(aj: Ajustes, fin: number, dias: number, modeloId?: string | null, conductor: Conductor = {}) {
+  const base = aj.modelos.find((m) => m.id === modeloId)?.precioDia ?? aj.precioDia;
+  let alquiler = 0;
+  for (let i = 0; i < dias; i++) { const esp = aj.especiales[mmdd(fin + i * DAY)]; alquiler += esp != null ? Number(esp) : base; }
+  const extraJoven = llevaExtra(aj, conductor) ? aj.extraJovenPorDia * dias : 0;
+  const nuevoFin = fin + dias * DAY;
+  const dow = new Date(nuevoFin).getUTCDay();
+  const problema = (aj.diasCerrados ?? []).includes(mmdd(nuevoFin)) ? 'Ese día estamos cerrados: no hay devoluciones.'
+    : aj.soloDiasHabiles && (dow === 0 || dow === 6) ? 'La devolución caería sábado o domingo.' : null;
+  return { nuevoFin, alquiler, extraJoven, sugerido: alquiler + extraJoven, problema };
+}
