@@ -246,3 +246,12 @@ describe('barrios del INE', () => {
     expect(recargoBarrio(AJUSTES_DEFAULT, 'Cerro')).toBe(0);
   });
 });
+
+describe('cabinas de peaje', () => {
+  it('saca los radares de 30 o menos pegados a un peaje', async () => {
+    const { sinCabinas } = await import('../src/peajes');
+    const r = (lat: number, max: number) => ({ lat, lon: -55.88, max, lugar: '', origen: 'radar' as const, gestion: '' });
+    const out = sinCabinas([r(-34.785, 20), r(-34.785, 60), r(-34.70, 30)], [{ lat: -34.7852, lon: -55.8801 }]);
+    expect(out.map((x) => x.max)).toEqual([60, 30]);
+  });
+});
