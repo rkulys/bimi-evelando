@@ -1,19 +1,31 @@
 import type { Ajustes } from './config';
 import { DAY, mmdd } from './fechas';
+import { BARRIOS_INE } from './barrios';
 
 export function normalizar(s: string | null | undefined): string {
   // «El Pinar (Canelones)» cuenta como «El Pinar».
   return String(s ?? '').replace(/\(.*?\)/g, ' ').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
 }
+const GRUPOS = BARRIOS_INE.map((g) => g.map(normalizar));
+/** ¿Son el mismo barrio? Mismo nombre, o dos nombres del mismo barrio del INE (Bella Italia y Punta de Rieles). */
+export function mismoBarrio(a: string | null | undefined, b: string | null | undefined): boolean {
+  const x = normalizar(a), y = normalizar(b);
+  if (!x || !y) return false;
+  return x === y || GRUPOS.some((g) => g.includes(x) && g.includes(y));
+}
 const en = (lista: string[], barrio: string | null | undefined) => {
   const b = normalizar(barrio);
-  return !!b && lista.some((x) => normalizar(x) === b);
+  if (!b) return false;
+  return lista.some((x) => normalizar(x) === b) || lista.some((x) => mismoBarrio(x, b));
 };
 
 export function recargoBarrio(aj: Ajustes, barrio: string | null | undefined): number {
   const b = normalizar(barrio);
   if (!b) return 0;
-  for (const [k, v] of Object.entries(aj.recargoLejos)) if (normalizar(k) === b) return Number(v) || 0;
+  const l = Object.entries(aj.recargoLejos);
+  // Primero el nombre exacto; si no está, otro nombre del mismo barrio del INE.
+  for (const [k, v] of l) if (normalizar(k) === b) return Number(v) || 0;
+  for (const [k, v] of l) if (mismoBarrio(k, b)) return Number(v) || 0;
   return 0;
 }
 export const noLlegamos = (aj: Ajustes, barrio: string | null | undefined) => en(aj.barriosNoLlegamos, barrio);

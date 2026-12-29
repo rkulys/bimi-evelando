@@ -237,3 +237,12 @@ describe('precio lunes a jueves / fin de semana', () => {
     expect(cotizar({ ...aj, precioFinde: null }, t('2027-01-14T11:30'), t('2027-01-18T08:00'), null)!.alquiler).toBe(4 * 2200);
   });
 });
+
+describe('barrios del INE', () => {
+  it('un nombre del mismo barrio paga el mismo recargo', () => {
+    for (const b of ['Bella Italia', 'Pajas Blancas', 'Abayubá', 'Melilla', 'Toledo Chico', 'Villa García']) expect(recargoBarrio(AJUSTES_DEFAULT, b)).toBe(1000);
+    expect(recargoBarrio(AJUSTES_DEFAULT, 'Pocitos')).toBe(0);
+    expect(recargoBarrio(AJUSTES_DEFAULT, 'Malvín Norte')).toBe(0);
+    expect(recargoBarrio(AJUSTES_DEFAULT, 'Cerro')).toBe(0);
+  });
+});
