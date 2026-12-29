@@ -57,6 +57,14 @@ export interface Exceso { radar: Radar; t: number; v: number; gps: Punto }
  * en la posición más cercana al radar (tiene que estar a menos de 400 m; si no, no se puede saber).
  * El mismo radar dentro de 10 minutos es una sola pasada. La velocidad del GPS es aproximada.
  */
+/** Saca los «radares» de 30 km/h o menos pegados a un peaje (a menos de 600 m): son la velocidad de la
+ *  cabina del peaje, no un radar. */
+export function sinCabinas(radares: Radar[], peajes: { lat: number; lon: number }[]): Radar[] {
+  const d = (a: { lat: number; lon: number }, b: { lat: number; lon: number }) =>
+    Math.hypot((a.lat - b.lat) * 111320, (a.lon - b.lon) * 111320 * Math.cos((a.lat * Math.PI) / 180));
+  return radares.filter((r) => !(r.max <= 30 && peajes.some((p) => d(r, p) < 600)));
+}
+
 export function detectarExcesos(puntos: Punto[], radares: Radar[] = RADARES): Exceso[] {
   const pts = [...puntos].sort((a, b) => a.t - b.t);
   const crudas: Exceso[] = [];
@@ -135,6 +143,7 @@ export async function peajesDe(env: Env, autoId: string, inicio: string, fin: st
     }
     if (!unidades.length) throw new Error('No encontré el GPS de este auto en Wialon.');
     const todas: Pasada[] = [];
+    const radaresOk = sinCabinas(RADARES, peajes);
     const excesos: Exceso[] = [];
     let km: number | null = null;
     let leidos = 0, ultimoError: Error | null = null;
@@ -146,7 +155,7 @@ export async function peajesDe(env: Env, autoId: string, inicio: string, fin: st
       leidos++;
       const pts = m.messages.filter((x) => x.pos).map((x) => ({ t: x.t, lat: x.pos!.y, lon: x.pos!.x, v: x.pos!.s }));
       todas.push(...detectarPasadas(pts, peajes));
-      excesos.push(...detectarExcesos(pts));
+      excesos.push(...detectarExcesos(pts, radaresOk));
       // Km: si el auto tiene dos GPS, se queda con el que marcó más (son aproximados, no se cobran).
       if (pts.length > 1) km = Math.max(km ?? 0, kmRecorridos(pts));
       await llamar('messages/unload', {}, eid).catch(() => {});
@@ -164,7 +173,7 @@ export async function peajesDe(env: Env, autoId: string, inicio: string, fin: st
         // El punto real que mandó el GPS más cerca de la cabina: sirve de prueba (se abre en el mapa).
         gps: { ts: local(p.gps.t).replace('T', ' ') + ':' + new Date(p.gps.t * 1000).toISOString().slice(17, 19), lat: +p.gps.lat.toFixed(6), lon: +p.gps.lon.toFixed(6), v: p.gps.v ?? null } })),
       radares: radares.map((x) => ({ lugar: x.radar.lugar, max: x.radar.max, origen: x.radar.origen, v: Math.round(x.v), ts: local(x.t), gps: { lat: +x.gps.lat.toFixed(6), lon: +x.gps.lon.toFixed(6) } })),
-      radaresConocidos: RADARES.length,
+      radaresConocidos: radaresOk.length,
       gps: { leidos, total: unidades.length },
       peajesConocidos: new Set(peajes.map((x) => x.nombre.replace(/\s*\(.*\)$/, ''))).size, km,
       desde: inicio.slice(0, 16), hasta: fin.slice(0, 16), hastaAhora: aUnix(fin) > Math.floor(Date.now() / 1000),
