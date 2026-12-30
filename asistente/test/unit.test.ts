@@ -110,7 +110,7 @@ describe('texto de la reserva', () => {
       inicio: '2026-12-18T12:30', fin: '2026-12-21T09:00', dias: 3, total: 9500 } as any;
     const t = render(DEFAULTS.plantillaReserva, datosPlantilla(DEFAULTS, r, 'joy-sedan',
       { cedula: '19301706', departamento: 'Canelones', categoria: 'A', vencimiento: '2032-11-10', fecha_nacimiento: '1976-12-15' }));
-    expect(t).toContain('Documento: 1.930.170-6\nCategoría y Vto.: A 10/11/32\nFecha Nac.: 15/12/76');
+    expect(t).toContain('Documento: 1.930.170-6\nLibreta de: Canelones\nCategoría y Vto.: A 10/11/32\nFecha Nac.: 15/12/76');
     expect(t).toContain('💰 Total: $9.500');
     expect(t).toContain('seña de *$2.000*');
     expect(fechaCorta(Date.UTC(2026, 11, 18, 12, 30))).toBe('Vie.18/12/26 12:30');
@@ -119,7 +119,7 @@ describe('texto de la reserva', () => {
     expect(cedulaLinda('12345678-Z')).toBe('12345678-Z');
     const r = { nombre: 'X', direccion: 'Y', barrio: 'Z', inicio: '2026-12-15T21:00', fin: '2026-12-18T09:00', dias: 3, total: 9500 } as any;
     const t = render(DEFAULTS.plantillaReserva, datosPlantilla(DEFAULTS, r, 'alto', { pais: 'España', categoria: 'B', vencimiento: '2028-10-21' }));
-    expect(t).toContain('Categoría y Vto.: B 21/10/28');
+    expect(t).toContain('Libreta de: España\nCategoría y Vto.: B 21/10/28');
     expect(t).not.toContain('Fecha Nac.');
     expect(t).not.toContain('Documento:');
     expect(t).not.toMatch(/\{\w+\}/);
@@ -262,5 +262,14 @@ describe('teléfono en ajustes', () => {
     const f = Object.values(m).find((x) => typeof x === 'function' && x.length <= 1 && String(x).includes('AJUSTES_DEFAULT')) as (g: unknown) => { telefono: string };
     expect(f({ telefono: '24/12, 25/12, 31/12, 1/1' }).telefono).toBe('098 098 098');
     expect(f({ telefono: '099 111 222' }).telefono).toBe('099 111 222');
+  });
+});
+
+describe('departamento de la libreta en la reserva', () => {
+  it('la plantilla guardada sin departamento lo agrega', async () => {
+    const f = (Object.values(await import('../src/config')) as unknown[]).find((x) => typeof x === 'function' && String(x).includes('AJUSTES_DEFAULT')) as (g: unknown) => { plantillaReserva: string };
+    const p = f({ plantillaReserva: 'Documento: {documento}\nCategoría y Vto.: {categoria} {vencimiento}' }).plantillaReserva;
+    expect(p).toBe('Documento: {documento}\nLibreta de: {departamento}\nCategoría y Vto.: {categoria} {vencimiento}');
+    expect(AJUSTES_DEFAULT.plantillaReserva).toContain('Libreta de: {departamento}');
   });
 });

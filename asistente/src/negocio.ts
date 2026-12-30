@@ -129,6 +129,7 @@ export function textoAdicionales(x: unknown) {
   if (!Array.isArray(x)) return '';
   return (x as Record<string, string>[]).map((a) => ['', `👥 Conductor adicional: ${a.nombre ?? ''}`,
     a.cedula ? `Documento: ${cedulaLinda(a.cedula)}` : '',
+    a.departamento || a.pais ? `Libreta de: ${a.pais && !/^(uruguay|uy)$/i.test(a.pais.trim()) ? a.pais : a.departamento || a.pais}` : '',
     a.categoria || a.vencimiento ? `Categoría y Vto.: ${[a.categoria, fechaDoc(a.vencimiento)].filter(Boolean).join(' ')}` : '',
     a.fecha_nacimiento ? `Fecha Nac.: ${fechaDoc(a.fecha_nacimiento)}` : ''].filter((l, i) => i === 0 || l).join('\n')).join('\n').replace(/^\n/, '');
 }

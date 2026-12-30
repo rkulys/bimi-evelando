@@ -100,6 +100,7 @@ export const AJUSTES_DEFAULT: Ajustes = {
 🏠 Dirección: {direccion}, {barrio}
 
 Documento: {documento}
+Libreta de: {departamento}
 Categoría y Vto.: {categoria} {vencimiento}
 Fecha Nac.: {nacimiento}
 {adicional}
@@ -122,6 +123,9 @@ export function mezclar(guardado: Partial<Ajustes> | null): Ajustes {
   const aj = { ...AJUSTES_DEFAULT, ...(guardado ?? {}) };
   // Un error del panel guardó los días cerrados («24/12, 25/12…») en el teléfono: se vuelve al de siempre.
   if (/\d\/\d/.test(aj.telefono ?? '')) aj.telefono = AJUSTES_DEFAULT.telefono;
+  // La reserva dice de qué departamento (o país) es la libreta.
+  if (aj.plantillaReserva && !aj.plantillaReserva.includes('{departamento}') && aj.plantillaReserva.includes('Categoría y Vto.: {categoria}'))
+    aj.plantillaReserva = aj.plantillaReserva.replace('Categoría y Vto.: {categoria}', 'Libreta de: {departamento}\nCategoría y Vto.: {categoria}');
   return aj;
 }
 
