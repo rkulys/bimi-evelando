@@ -119,7 +119,10 @@ http://instagram.com/donandresrentacar`,
 };
 
 export function mezclar(guardado: Partial<Ajustes> | null): Ajustes {
-  return { ...AJUSTES_DEFAULT, ...(guardado ?? {}) };
+  const aj = { ...AJUSTES_DEFAULT, ...(guardado ?? {}) };
+  // Un error del panel guardó los días cerrados («24/12, 25/12…») en el teléfono: se vuelve al de siempre.
+  if (/\d\/\d/.test(aj.telefono ?? '')) aj.telefono = AJUSTES_DEFAULT.telefono;
+  return aj;
 }
 
 export const money = (n: number) => '$' + Math.round(n).toLocaleString('es-UY').replace(/,/g, '.');
