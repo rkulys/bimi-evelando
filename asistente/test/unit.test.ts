@@ -255,3 +255,12 @@ describe('cabinas de peaje', () => {
     expect(out.map((x) => x.max)).toEqual([60, 30]);
   });
 });
+
+describe('teléfono en ajustes', () => {
+  it('si quedaron fechas en el teléfono vuelve al de siempre', async () => {
+    const m = await import('../src/config');
+    const f = Object.values(m).find((x) => typeof x === 'function' && x.length <= 1 && String(x).includes('AJUSTES_DEFAULT')) as (g: unknown) => { telefono: string };
+    expect(f({ telefono: '24/12, 25/12, 31/12, 1/1' }).telefono).toBe('098 098 098');
+    expect(f({ telefono: '099 111 222' }).telefono).toBe('099 111 222');
+  });
+});
