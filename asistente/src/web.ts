@@ -6,7 +6,7 @@
 import { money, type Promo } from './config';
 import { ahoraTxt, disponibilidad, guardarCotizacion, leerAjustes, type Env } from './db';
 import { ahoraLocal, DAY, diaLocal, fmtLocal, humano, parseLocal } from './fechas';
-import { cotizar, noLlegamos, problemaDias } from './precio';
+import { cotizar, llevaExtra, noLlegamos, problemaDias, promoPara, recargoBarrio } from './precio';
 import { waDe } from './mcp';
 
 /** Texto de la casilla de la web. Si cambia, subí la versión: queda guardada con cada aceptación. */
@@ -68,7 +68,16 @@ export async function cotizarPublico(env: Env, b: Record<string, unknown>, req?:
   // Sin promo (no aplica a este cliente) valen los días cerrados de siempre.
   const sinPromo = { ...aj, promos: [] };
   const aviso = c.promo ? null : problemaDias(sinPromo, p.i, p.f);
-  if (aviso) return mal(aviso);
+  if (aviso) {
+    // Hay promo para esas fechas pero este cliente no entra: decirle por qué, no «estamos cerrados».
+    const pr = promoPara(aj, p.i, p.f);
+    if (pr) {
+      const porque = recargoBarrio(aj, p.barrio) > 0 ? 'tu barrio queda fuera de la zona de la promo'
+        : llevaExtra(aj, { edad: p.edad, antiguedad: p.antiguedad }) ? 'es para conductores de 25 años o más con 2 años o más de libreta' : '';
+      return mal(`La promo de esas fechas no aplica${porque ? ': ' + porque : ''}. Escribinos por WhatsApp y lo vemos.`);
+    }
+    return mal(aviso);
+  }
   const normal = c.promo ? cotizar(sinPromo, p.i, p.f, p.barrio, undefined, { edad: p.edad, antiguedad: p.antiguedad })!.total : 0;
   const disp = await disponibilidad(env, aj, fmtLocal(p.i), fmtLocal(p.f));
   await guardarCotizacion(env, { quien: `Web · ${nombre || '+' + wa}`, wa, origen: 'web',
