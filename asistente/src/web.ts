@@ -3,7 +3,7 @@
 // Los llama el worker de la web por service binding: no hay clave, así que se valida todo lo
 // que manda el visitante y se le devuelve solo lo que puede ver: el total y qué modelos están
 // libres. Nunca ids de autos, reservas de otros ni el desglose del precio.
-import { money } from './config';
+import { money, type Promo } from './config';
 import { ahoraTxt, disponibilidad, guardarCotizacion, leerAjustes, type Env } from './db';
 import { ahoraLocal, DAY, diaLocal, fmtLocal, humano, parseLocal } from './fechas';
 import { cotizar, noLlegamos, problemaDias } from './precio';
@@ -20,7 +20,7 @@ interface Pedido {
 }
 
 /** Valida fechas y datos del conductor. Las fechas son solo días: entrega 11:30, retiro a la hora de devolución. */
-export function leerPedido(b: Record<string, unknown>, horaDevolucion: string): Pedido | string {
+export function leerPedido(b: Record<string, unknown>, horaDevolucion: string, promos: Promo[] = []): Pedido | string {
   const dia = (x: unknown) => (/^\d{4}-\d{2}-\d{2}$/.test(String(x)) ? String(x) : null);
   const d1 = dia(b.desde), d2 = dia(b.hasta);
   const edad = Number(b.edad), antiguedad = Number(b.antiguedad);
@@ -33,7 +33,10 @@ export function leerPedido(b: Record<string, unknown>, horaDevolucion: string): 
   const i = parseLocal(`${d1}T11:30`), f = parseLocal(`${d2}T${horaDevolucion || '08:00'}`);
   if (i == null || f == null) return 'Fechas inválidas.';
   const hoy = parseLocal(`${diaLocal(ahoraLocal())}T00:00`)!;
-  if (i < hoy + DAY) return 'La entrega tiene que ser desde mañana. Para antes escribinos por WhatsApp.';
+  // Entrega para hoy solo si hay una promo activa para hoy y todavía no pasó su hora límite.
+  const ahora = fmtLocal(ahoraLocal());
+  const promoHoy = promos.some((p) => p.activa && p.entrega === d1 && p.devolucion === d2 && d1 === ahora.slice(0, 10) && (!p.entregaHasta || ahora.slice(11, 16) < p.entregaHasta));
+  if (i < hoy + DAY && !promoHoy) return 'La entrega tiene que ser desde mañana. Para antes escribinos por WhatsApp.';
   if (i > hoy + 365 * DAY) return 'Por ahora cotizamos hasta un año adelante.';
   if (f <= i) return 'La devolución tiene que ser después de la entrega.';
   if (f - i > 120 * DAY) return 'Para alquileres de más de 4 meses escribinos por WhatsApp.';
@@ -54,7 +57,7 @@ export function leerNavegador(ua: string) {
 
 export async function cotizarPublico(env: Env, b: Record<string, unknown>, req?: Request): Promise<Resp> {
   const aj = await leerAjustes(env);
-  const p = leerPedido(b, aj.horaDevolucion);
+  const p = leerPedido(b, aj.horaDevolucion, aj.promos);
   if (typeof p === 'string') return mal(p);
   const wa = waDe(b.whatsapp), nombre = String(b.nombre ?? '').trim().slice(0, 80);
   if (wa.length < 8 || wa.length > 15) return mal('Revisá tu número de WhatsApp.');
