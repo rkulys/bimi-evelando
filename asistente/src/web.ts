@@ -61,9 +61,12 @@ export async function cotizarPublico(env: Env, b: Record<string, unknown>, req?:
   if (b.acepta !== true) return mal('Para cotizar tenés que aceptar que te contactemos por WhatsApp.');
   await guardarContacto(env, wa, nombre, { barrio: p.barrio, desde: fmtLocal(p.i), hasta: fmtLocal(p.f) });
   if (noLlegamos(aj, p.barrio)) return [{ noLlegamos: true }, 200];
-  const aviso = problemaDias(aj, p.i, p.f);
-  if (aviso) return mal(aviso);
   const c = cotizar(aj, p.i, p.f, p.barrio, undefined, { edad: p.edad, antiguedad: p.antiguedad })!;
+  // Sin promo (no aplica a este cliente) valen los días cerrados de siempre.
+  const sinPromo = { ...aj, promos: [] };
+  const aviso = c.promo ? null : problemaDias(sinPromo, p.i, p.f);
+  if (aviso) return mal(aviso);
+  const normal = c.promo ? cotizar(sinPromo, p.i, p.f, p.barrio, undefined, { edad: p.edad, antiguedad: p.antiguedad })!.total : 0;
   const disp = await disponibilidad(env, aj, fmtLocal(p.i), fmtLocal(p.f));
   await guardarCotizacion(env, { quien: `Web · ${nombre || '+' + wa}`, wa, origen: 'web',
     detalle: { nombre, ip: req?.headers.get('x-ip') ?? '', ...leerNavegador(req?.headers.get('x-ua') ?? ''), lugar: req?.headers.get('x-lugar') ?? '', red: req?.headers.get('x-red') ?? '',
@@ -72,6 +75,8 @@ export async function cotizarPublico(env: Env, b: Record<string, unknown>, req?:
     total: c.total, totalTexto: money(c.total), dias: c.dias, minimo: c.dias > c.diasReales ? c.minimo : null,
     // Solo el día: la hora la coordina Andrés (entrega entre 11 y 13hr, retiro entre 7 y 9hr).
     desdeTexto: humano(p.i).replace(/ \S+hr$/, ''), hastaTexto: humano(p.f).replace(/ \S+hr$/, ''),
+    // Cartel de promo especial en la web: el precio normal tachado para que se vea que es una oferta.
+    promo: c.promo ? { nombre: c.promo, normalTexto: normal > c.total ? money(normal) : null } : null,
     libres: disp.filter((x) => x.libres.length > 0).map((x) => ({ modelo: x.modelo, nombre: x.nombre })),
   }, 200];
 }

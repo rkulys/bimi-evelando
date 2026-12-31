@@ -106,11 +106,10 @@ export function cotizar(aj: Ajustes, inicio: number, fin: number, barrio?: strin
   const descuentoPct = aj.descuentoLargoPct > 0 && aj.descuentoLargoDias > 0 && dias >= aj.descuentoLargoDias ? aj.descuentoLargoPct : 0;
   const descuento = Math.round((bruto * descuentoPct) / 100);
   const pr = promoPara(aj, inicio, fin);
-  if (pr) {
-    // Promo: precio total fijo (incluye envío y barrio); el extra por conductor joven se suma igual.
-    const ej = llevaExtra(aj, conductor) ? aj.extraJovenPorDia * diasReales : 0;
-    return { diasReales, dias: diasReales, minimo: diasReales, alquiler: pr.total, envio: 0, recargo: 0, total: pr.total + ej, diasEspeciales: 0, diasFinde: 0, precioFinde: null,
-      envioGratisPosible: false, extraJoven: ej, precioDia: base, descuento: 0, descuentoPct: 0, promo: pr.nombre };
+  // Promo: precio total fijo. Solo para barrio cercano y conductor de 25 o más con 2 años o más de libreta.
+  if (pr && recargoBarrio(aj, barrio) === 0 && llevaExtra(aj, conductor) !== true) {
+    return { diasReales, dias: diasReales, minimo: diasReales, alquiler: pr.total, envio: 0, recargo: 0, total: pr.total, diasEspeciales: 0, diasFinde: 0, precioFinde: null,
+      envioGratisPosible: false, extraJoven: 0, precioDia: base, descuento: 0, descuentoPct: 0, promo: pr.nombre };
   }
   return { diasReales, dias, minimo, alquiler, envio, recargo, total: bruto - descuento, diasEspeciales, diasFinde, precioFinde: diasFinde ? aj.precioFinde : null, envioGratisPosible, extraJoven, precioDia: base, descuento, descuentoPct };
 }
