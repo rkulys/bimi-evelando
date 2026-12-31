@@ -287,5 +287,9 @@ describe('promociones', () => {
     expect(cotizar(aj, t('2026-12-31T14:00'), t('2027-01-04T08:00'), 'Cordón')!.promo).toBeFalsy();
     expect(cotizar(aj, t('2026-12-31T11:30'), t('2027-01-05T08:00'), 'Cordón')!.promo).toBeFalsy();
     expect(cotizar({ ...aj, promos: [{ ...aj.promos[0], activa: false }] }, t('2026-12-31T11:30'), t('2027-01-04T08:00'), 'Cordón')!.promo).toBeFalsy();
+    // Joven, libreta nueva o barrio lejano: precio normal.
+    expect(cotizar(aj, t('2026-12-31T11:30'), t('2027-01-04T08:00'), 'Cordón', null, { edad: 22, antiguedad: 5 })!.promo).toBeFalsy();
+    expect(cotizar(aj, t('2026-12-31T11:30'), t('2027-01-04T08:00'), 'Cordón', null, { edad: 40, antiguedad: 1 })!.promo).toBeFalsy();
+    expect(cotizar(aj, t('2026-12-31T11:30'), t('2027-01-04T08:00'), 'Bella Italia', null, { edad: 40, antiguedad: 10 })!.promo).toBeFalsy();
   });
 });
