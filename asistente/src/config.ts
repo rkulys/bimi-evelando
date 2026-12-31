@@ -1,13 +1,17 @@
 // Reglas del negocio. Se pueden cambiar desde el panel (Ajustes); estos son los valores iniciales.
 export interface Modelo { id: string; nombre: string; precioDia?: number | null }
 
+/** Promoción puntual: entrega un día (hasta cierta hora), devolución otro día, a un precio total fijo. */
+export interface Promo { id: string; nombre: string; entrega: string; entregaHasta?: string; devolucion: string; total: number; activa: boolean }
+
 export interface Ajustes {
   negocio: string;
   nombreHumano: string;                 // quien aprueba las reservas
   botActivo: boolean;
   modelos: Modelo[];
   precioDia: number;                    // de lunes a jueves
-  precioFinde: number | null;           // viernes, sábado, domingo y feriados (vacío = igual que precioDia)
+  precioFinde: number | null;
+  promos: Promo[];                      // promociones puntuales (Ajustes → Promociones)           // viernes, sábado, domingo y feriados (vacío = igual que precioDia)
   feriados: string[];                   // "MM-DD" todos los años o "AAAA-MM-DD" (Carnaval, Turismo): cobran precioFinde
   precioPeaje: number;                  // lo que se cobra por cada pasada por un peaje (SUCIVE)
   especiales: Record<string, number>;   // "MM-DD" → precio de ese día
@@ -52,6 +56,7 @@ export const AJUSTES_DEFAULT: Ajustes = {
   ],
   precioDia: 2500,
   precioFinde: null,
+  promos: [],
   feriados: ['01-01', '01-06', '05-01', '06-19', '07-18', '08-25', '10-12', '11-02', '12-25'],
   precioPeaje: 232,
   especiales: { '12-24': 3000, '12-31': 3000 },
@@ -121,6 +126,9 @@ http://instagram.com/donandresrentacar`,
 
 export function mezclar(guardado: Partial<Ajustes> | null): Ajustes {
   const aj = { ...AJUSTES_DEFAULT, ...(guardado ?? {}) };
+  // Primera promo, pedida el 31/12/26: entrega hoy hasta las 13hr, devolución el lunes 4/1, $10.500.
+  if (guardado && (guardado as Partial<Ajustes>).promos === undefined)
+    aj.promos = [{ id: 'fin2026', nombre: 'Fin de año', entrega: '2026-12-31', entregaHasta: '13:00', devolucion: '2027-01-04', total: 10500, activa: true }];
   // Un error del panel guardó los días cerrados («24/12, 25/12…») en el teléfono: se vuelve al de siempre.
   if (/\d\/\d/.test(aj.telefono ?? '')) aj.telefono = AJUSTES_DEFAULT.telefono;
   // La reserva dice de qué departamento (o país) es la libreta.

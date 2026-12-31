@@ -1,4 +1,4 @@
-import type { Ajustes } from './config';
+import type { Ajustes, Promo } from './config';
 import { DAY, mmdd } from './fechas';
 import { BARRIOS_INE } from './barrios';
 
@@ -31,8 +31,16 @@ export function recargoBarrio(aj: Ajustes, barrio: string | null | undefined): n
 export const noLlegamos = (aj: Ajustes, barrio: string | null | undefined) => en(aj.barriosNoLlegamos, barrio);
 export const esCerca = (aj: Ajustes, barrio: string | null | undefined) => en(aj.barriosCerca, barrio);
 
+/** La promoción activa para esa entrega y devolución (mismo día de entrega, hasta su hora, y mismo día de devolución). */
+export function promoPara(aj: Ajustes, inicio: number, fin: number): Promo | null {
+  const d = (t: number) => new Date(t).toISOString();
+  return (aj.promos ?? []).find((p) => p.activa && p.total > 0 && d(inicio).slice(0, 10) === p.entrega && d(fin).slice(0, 10) === p.devolucion
+    && (!p.entregaHasta || d(inicio).slice(11, 16) <= p.entregaHasta)) ?? null;
+}
+
 /** Entregas y devoluciones solo de lunes a viernes. Devuelve el problema o null. */
 export function problemaDias(aj: Ajustes, inicio: number, fin: number): string | null {
+  if (promoPara(aj, inicio, fin)) return null;   // la promo vale aunque el día esté cerrado
   const cerrado = (t: number) => (aj.diasCerrados ?? []).includes(mmdd(t));
   const c = [cerrado(inicio) ? 'la entrega' : '', cerrado(fin) ? 'la devolución' : ''].filter(Boolean);
   if (c.length) return `Ese día estamos cerrados (cae ${c.join(' y ')}): no hacemos entregas ni devoluciones el ${(aj.diasCerrados ?? []).map((d) => `${+d.slice(3)}/${+d.slice(0, 2)}`).join(', ')}.`;
@@ -65,7 +73,7 @@ export function precioDelDia(aj: Ajustes, t: number, modeloId?: string | null): 
 export interface Cotizacion {
   diasReales: number; dias: number; minimo: number;
   alquiler: number; envio: number; recargo: number; total: number;
-  diasEspeciales: number; diasFinde: number; precioFinde: number | null; envioGratisPosible: boolean; extraJoven: number; precioDia: number; descuento: number; descuentoPct: number;
+  diasEspeciales: number; diasFinde: number; precioFinde: number | null; envioGratisPosible: boolean; extraJoven: number; precioDia: number; descuento: number; descuentoPct: number; promo?: string | null;
 }
 export interface Conductor { edad?: number | null; antiguedad?: number | null }
 
@@ -97,6 +105,13 @@ export function cotizar(aj: Ajustes, inicio: number, fin: number, barrio?: strin
   // Alquiler largo: un % de descuento sobre el total desde descuentoLargoDias días.
   const descuentoPct = aj.descuentoLargoPct > 0 && aj.descuentoLargoDias > 0 && dias >= aj.descuentoLargoDias ? aj.descuentoLargoPct : 0;
   const descuento = Math.round((bruto * descuentoPct) / 100);
+  const pr = promoPara(aj, inicio, fin);
+  if (pr) {
+    // Promo: precio total fijo (incluye envío y barrio); el extra por conductor joven se suma igual.
+    const ej = llevaExtra(aj, conductor) ? aj.extraJovenPorDia * diasReales : 0;
+    return { diasReales, dias: diasReales, minimo: diasReales, alquiler: pr.total, envio: 0, recargo: 0, total: pr.total + ej, diasEspeciales: 0, diasFinde: 0, precioFinde: null,
+      envioGratisPosible: false, extraJoven: ej, precioDia: base, descuento: 0, descuentoPct: 0, promo: pr.nombre };
+  }
   return { diasReales, dias, minimo, alquiler, envio, recargo, total: bruto - descuento, diasEspeciales, diasFinde, precioFinde: diasFinde ? aj.precioFinde : null, envioGratisPosible, extraJoven, precioDia: base, descuento, descuentoPct };
 }
 

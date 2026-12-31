@@ -273,3 +273,19 @@ describe('departamento de la libreta en la reserva', () => {
     expect(AJUSTES_DEFAULT.plantillaReserva).toContain('Libreta de: {departamento}');
   });
 });
+
+describe('promociones', () => {
+  const t = (s: string) => Date.parse(s + ':00Z');
+  const aj = { ...AJUSTES_DEFAULT, promos: [{ id: 'x', nombre: 'Fin de año', entrega: '2026-12-31', entregaHasta: '13:00', devolucion: '2027-01-04', total: 10500, activa: true }] };
+  it('precio fijo y vale aunque el día esté cerrado', () => {
+    const c = cotizar(aj, t('2026-12-31T11:30'), t('2027-01-04T08:00'), 'Cordón', null, { edad: 40, antiguedad: 10 })!;
+    expect(c.total).toBe(10500);
+    expect(c.promo).toBe('Fin de año');
+    expect(problemaDias(aj, t('2026-12-31T11:30'), t('2027-01-04T08:00'))).toBeNull();
+  });
+  it('no vale después de la hora, otro día o pausada', () => {
+    expect(cotizar(aj, t('2026-12-31T14:00'), t('2027-01-04T08:00'), 'Cordón')!.promo).toBeFalsy();
+    expect(cotizar(aj, t('2026-12-31T11:30'), t('2027-01-05T08:00'), 'Cordón')!.promo).toBeFalsy();
+    expect(cotizar({ ...aj, promos: [{ ...aj.promos[0], activa: false }] }, t('2026-12-31T11:30'), t('2027-01-04T08:00'), 'Cordón')!.promo).toBeFalsy();
+  });
+});
