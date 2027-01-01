@@ -3,7 +3,7 @@
 // Protocolo: MCP "streamable HTTP" sin sesión (JSON-RPC por POST, respuesta en JSON).
 import { sistema } from './agente';
 import { type Ajustes } from './config';
-import { cotizaciones, guardarAjustes, leerAjustes, tocarChat, uid, ahoraTxt, type Env } from './db';
+import { cotizaciones, quitarAvisosDocs, guardarAjustes, leerAjustes, tocarChat, uid, ahoraTxt, type Env } from './db';
 
 export type LlamarApi = (metodo: string, ruta: string, cuerpo?: unknown) => Promise<{ status: number; data: Record<string, unknown> }>;
 
@@ -194,6 +194,12 @@ const HERRAMIENTAS: Herramienta[] = [
         enviar: `(async()=>{const s=(window.__r098||{srcs:[]}).srcs.slice(-1)[0];if(!s)return 'No vi ningún audio: tocá play en el audio primero';const b=await (await fetch(s)).blob();const q=new URLSearchParams({wa:'CELULAR',de:'DE',fecha:'FECHA'});const r=await fetch('${u}?'+q,{method:'POST',body:b,headers:{'content-type':b.type||'audio/ogg'}});return await r.text()})()`,
       };
     },
+  },
+  {
+    name: 'quitar_aviso_documentos', title: 'Quitar el aviso de los documentos',
+    description: 'Cuando el usuario revisó los documentos de una reserva y están bien, saca los avisos (rojos o amarillos) de esos documentos.',
+    inputSchema: obj({ id: s('id de la reserva') }, ['id']), annotations: ESCRIBIR,
+    run: async (a, env) => ({ ok: true, quitados: await quitarAvisosDocs(env, String(a.id)) }),
   },
   {
     name: 'corregir_cliente', title: 'Corregir datos mezclados de un cliente',
