@@ -127,8 +127,12 @@ export class Chat extends DurableObject<Env> {
       bloques.push({ type: 'text', text: `[Sistema] Este chat es del cliente ${yo?.nombre ? `«${yo.nombre}», ` : ''}celular +${waId}. Si la captura muestra otro contacto (otro nombre u otro número arriba de la conversación), no respondas: avisale a Andrés en las notas.` });
       bloques.push({ type: 'text', text: `[Sistema] ${capturas.length > 1 ? 'Estas son capturas' : 'Esta es una captura'} de pantalla de la conversación de WhatsApp con este cliente. Las burbujas verdes a la derecha son lo que ya le mandó el negocio; las de la izquierda, lo que escribió el cliente. Leela para saber en qué quedó la charla (incluido lo último que le dijimos) y respondé al último mensaje del cliente sin repetir lo que ya se le dijo. No es un documento del cliente: no la registres como documento.` });
     }
+    if (docs.length) {
+      const yo = await chat(env, waId);
+      bloques.push({ type: 'text', text: `[Sistema] Andrés sube todo en un solo lugar: cada archivo puede ser una captura de pantalla de la conversación de WhatsApp o un documento del cliente (libreta, constancia de domicilio, comprobante). Miralos todos. Los que sean captura de la charla: registrar_documento con tipo captura_chat y usalos como conversación; los demás, registralos como siempre. Este chat es del cliente ${yo?.nombre ? `«${yo.nombre}», ` : ''}celular +${waId}: si una captura muestra otro contacto arriba, no respondas y avisale a Andrés en las notas. Una foto de un documento que el cliente mandó por WhatsApp es un documento, aunque se vea dentro del chat.` });
+    }
     for (const d of docs) {
-      await log(env, waId, 'cliente', `[foto ${d.id}]`);
+      await log(env, waId, 'cliente', `[archivo ${d.id}]`);
       bloques.push(...bloquesDoc(d.id, d.url, d.mime, ''));
     }
     if (texto.trim()) {
