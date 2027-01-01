@@ -111,7 +111,7 @@ export const HERRAMIENTAS: Anthropic.Beta.BetaTool[] = [
       type: 'object',
       properties: {
         documento_id: s('El documento_id que aparece en el aviso [Sistema]'),
-        tipo: { type: 'string', enum: [...TIPOS_DOC, 'comprobante_sena', 'otro'] },
+        tipo: { type: 'string', enum: [...TIPOS_DOC, 'comprobante_sena', 'captura_chat', 'otro'], description: 'captura_chat = captura de pantalla de la conversación de WhatsApp (no es un documento del cliente)' },
         legible: { type: 'boolean', description: 'true solo si se lee todo bien y está completo' },
         pais: s('País que expidió la libreta, ej. Uruguay, España, Argentina'), primer_nombre: s('Primer nombre (libreta)'), primer_apellido: s('Primer apellido (libreta)'),
         cedula: s('Cédula de identidad; en una libreta extranjera, el número de documento o de la libreta'), vencimiento: s('Vencimiento de la libreta, AAAA-MM-DD'),
@@ -222,6 +222,12 @@ export async function ejecutar(env: Env, waId: string, nombre: string, input: In
       const doc = await env.DB.prepare(`SELECT * FROM documentos WHERE id=?1 AND wa_id=?2`).bind(id, waId).first();
       if (!doc) return 'Error: no encuentro ese documento_id.';
       const tipoPedido = str(input.tipo);
+      // Andrés sube todo en un solo lugar: si es una captura de la charla, no queda como documento.
+      if (tipoPedido === 'captura_chat') {
+        await env.DOCS.delete(String(doc.r2_key)).catch(() => {});
+        await env.DB.prepare(`DELETE FROM documentos WHERE id=?1`).bind(id).run();
+        return 'Listo: es una captura de la conversación, no quedó como documento. Leela como charla (verdes a la derecha = lo que ya le mandó el negocio; izquierda = el cliente) y respondé al último mensaje del cliente sin repetir lo ya dicho.';
+      }
       const tipo: string | null = input.legible === true && tipoPedido !== 'otro' ? tipoPedido : null;
       const datos: Record<string, unknown> = Object.fromEntries(CAMPOS_LIBRETA.concat(['pais', 'direccion', 'fecha_nacimiento', 'fecha_primera_expedicion'])
         .filter((k) => str(input[k])).map((k) => [k, str(input[k])]));

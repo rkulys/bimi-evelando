@@ -13,7 +13,7 @@ const MARCAS: [RegExp, string][] = [
   [/trainedAlgorithmicMedia|compositeSynthetic|algorithmicMedia/i, 'la imagen dice en sus datos internos que fue generada con IA'],
   [/c2pa|jumbf/i, 'la imagen tiene credenciales de contenido (C2PA): suele indicar IA o edición'],
   [/midjourney|dall[·\-\s]?e|stable ?diffusion|openai|chatgpt|firefly|imagen ?[34]|gemini|grok|flux|leonardo\.ai|ideogram/i, 'la imagen menciona una herramienta de IA en sus datos internos'],
-  [/photoshop|lightroom|gimp|snapseed|picsart|canva|pixlr|facetune/i, 'la imagen pasó por un editor de fotos'],
+  [/\b(photoshop|lightroom|gimp|snapseed|picsart|canva|pixlr|facetune)\b/i, 'la imagen pasó por un editor de fotos (puede ser solo un recorte)'],
 ];
 
 /** Busca en los metadatos del archivo marcas de IA o de edición. WhatsApp suele borrar metadatos: no encontrar nada no prueba que sea real. */
