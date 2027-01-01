@@ -131,6 +131,11 @@ export async function actualizarReserva(env: Env, id: string, cambios: Partial<R
     .bind(id, ...keys.map((k) => (cambios as Record<string, unknown>)[k] ?? null), ahoraTxt()).run();
 }
 
+/** Andrés revisó los documentos de la reserva y estaban bien: se sacan los avisos. */
+export async function quitarAvisosDocs(env: Env, reservaId: string): Promise<number> {
+  const r = await env.DB.prepare(`UPDATE documentos SET alertas=NULL WHERE alertas IS NOT NULL AND reserva_id=?1`).bind(reservaId).run();
+  return r.meta.changes ?? 0;
+}
 export async function documentosDe(env: Env, waId: string, reservaId?: string | null) {
   const q = reservaId
     ? env.DB.prepare(`SELECT * FROM documentos WHERE reserva_id=?1 ORDER BY creado`).bind(reservaId)

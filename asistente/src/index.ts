@@ -2,6 +2,7 @@ import { money, type Ajustes } from './config';
 import {
   actualizarReserva, ahoraTxt, autos, chat, cotizaciones, ocupadas, guardarCotizacion, disponibilidad, documentosDe, guardarAjustes, leerAjustes, log, pausar, reserva,
   type Env, type Reserva,
+  quitarAvisosDocs,
 } from './db';
 import { ahoraLocal, DAY, diaLocal, fmtLocal, humano, parseLocal } from './fechas';
 import { agregarPago, quitarPago, registrarPago, aprobar, asegurarAuto, avisarDuena, crearReserva, enCopiloto, guardarDocumento, icsCliente, icsDuena, linkIcs, linkWa, senaRecibida, textoReserva, tokenIcs } from './negocio';
@@ -245,6 +246,7 @@ async function api(req: Request, env: Env, url: URL, ctx: ExecutionContext): Pro
     catch { return json({ error: 'Wialon no aceptó la conexión. Probá de nuevo.' }, 400); }
   }
   // Auto entregado o recibido: lo saca de las tareas de Hoy. deshacer=true lo vuelve atrás.
+  if ((m = /^\/reservas\/([\w-]+)\/revisado$/.exec(p)) && req.method === 'POST') return json({ ok: true, quitados: await quitarAvisosDocs(env, m[1]) });
   if ((m = /^\/reservas\/([\w-]+)\/marca$/.exec(p)) && req.method === 'POST') {
     const tipo = String(body.tipo ?? '');
     if (!['entregado', 'recibido'].includes(tipo)) return json({ error: 'Marca desconocida' }, 400);
