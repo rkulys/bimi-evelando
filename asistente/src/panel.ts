@@ -352,7 +352,9 @@ function filtrarChats(q){q=q.toLowerCase().replace(/^0/,'').replace(/\\s/g,'');d
 async function nuevoChat(){const w=tel($('#at').value);if(w.length<8)return alert('Revisá el número');chatAbierto=w;const n=$('#an').value.trim();window._nombre=n;
  if(n){const c=D.chats.find(x=>x.wa_id===w);if(!c||!c.nombre)await api('/chats/'+w+'/nombre',{method:'POST',body:{nombre:n}})}abrirChat(w)}
 async function subir(input){await subirDocs([...input.files]);input.value=''}
-async function subirDocs(files){const w=chatAbierto;for(const file of files){$('#subs').insertAdjacentHTML('beforeend','<div class="muted">Subiendo '+esc(file.name)+'…</div>');
+let subiendo=Promise.resolve();
+function subirDocs(files){const p=subiendo.then(()=>subirDocs0(files)).catch(e=>{alert('No se pudo subir el archivo: '+(e.message||e)+'. Probá de nuevo.');$('#subs').lastElementChild?.remove()});subiendo=p.catch(()=>{});return p}
+async function subirDocs0(files){const w=chatAbierto;for(const file of files){$('#subs').insertAdjacentHTML('beforeend','<div class="muted">Subiendo '+esc(file.name)+'…</div>');
  const r=await fetch(B+'/api/copiloto/'+w+'/subir',{method:'POST',headers:{authorization:'Bearer '+K,'x-mime':file.type||'image/jpeg'},body:file}).then(x=>x.json());
  if(r.error){alert(r.error);$('#subs').lastElementChild.remove();continue}subidos.push(r);$('#subs').lastElementChild.innerHTML='📎 '+esc(file.name)+' lista'+(r.alertas?.length?' <span class="alerta">⚠️ '+r.alertas.map(esc).join(' · ')+'</span>':'')}}
 function pegarDoc(e){const f=[...((e.clipboardData&&e.clipboardData.items)||[])].filter(i=>i.kind==='file').map(i=>i.getAsFile()).filter(Boolean);e.preventDefault();if(f.length)subirDocs(f);else alert('No hay ninguna imagen copiada. En WhatsApp: clic derecho en la foto → Copiar imagen.')}
@@ -365,7 +367,7 @@ async function capArchivos(files){const w=chatAbierto;const box=$('#caps');if(ca
    if(r.error)throw new Error(r.error);capturas.push(r);el.textContent='📷 Captura '+capturas.length+' lista'}catch(e){el.remove();alert('No se pudo subir la captura: '+(e.message||e))}}}
 async function subirCap(input){await capArchivos([...input.files]);input.value=''}
 function pegarCap(e){const f=[...((e.clipboardData&&e.clipboardData.items)||[])].filter(i=>i.kind==='file').map(i=>i.getAsFile()).filter(Boolean);if(f.length){e.preventDefault();subirDocs(f)}}
-async function generar(){const b=$('#gen');b.disabled=true;b.textContent='Pensando…';
+async function generar(){const b=$('#gen');b.disabled=true;b.textContent='Esperando que terminen de subir los archivos…';await subiendo;if(!subidos.length&&!$('#tx').value.trim()&&!confirm('No subiste capturas ni escribiste lo que dijo el cliente. ¿Generar igual?')){b.disabled=false;b.textContent='Generar respuesta';return}b.textContent='Pensando…';
  try{const r=await api('/copiloto/'+chatAbierto+'/borrador',{method:'POST',body:{texto:$('#tx').value,docs:subidos,capturas,nombre:window._nombre||undefined}});
   subidos=[];capturas=[];window._nombre='';window._notas=r.notas||'';await abrirChat(chatAbierto);if(r.texto){mostrarEnvio(r.derivado?'Esto lo decidís vos':'Respuesta sugerida (podés editarla)',r.texto,r.wa,chatAbierto)}else if(r.notas){modal('<h3>📝 El asistente te avisa</h3><div class="pre">'+esc(r.notas)+'</div><div class="row"><button class="btn" onclick="cerrar()">Entendido</button></div>')}window._notas=''}
  finally{b.disabled=false;b.textContent='Generar respuesta'}}
