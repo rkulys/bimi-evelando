@@ -293,3 +293,11 @@ describe('promociones', () => {
     expect(cotizar(aj, t('2026-12-31T11:30'), t('2027-01-04T08:00'), 'Bella Italia', null, { edad: 40, antiguedad: 10 })!.promo).toBeFalsy();
   });
 });
+
+describe('Paso Carrasco', () => {
+  it('paga recargo aunque el ajuste guardado no lo tenga', async () => {
+    const m = await import('../src/config');
+    const aj = m.mezclar({ recargoLejos: { Casabó: 1000 } } as never);
+    expect(recargoBarrio(aj, 'paso carrasco')).toBe(1000);
+  });
+});
