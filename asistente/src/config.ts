@@ -72,7 +72,7 @@ export const AJUSTES_DEFAULT: Ajustes = {
   ],
   recargoLejos: {
     'Casabó': 1000, 'Santiago Vázquez': 1000, 'Paso de la Arena': 1000, 'Colón': 1000,
-    'Lezica': 1000, 'Manga': 1000, 'Punta de Rieles': 1000, 'Bañados de Carrasco': 1000,
+    'Lezica': 1000, 'Manga': 1000, 'Punta de Rieles': 1000, 'Bañados de Carrasco': 1000, 'Paso Carrasco': 1000,
   },
   barriosNoLlegamos: [],
   diasCerrados: ['12-24', '12-25', '12-31', '01-01'],
@@ -131,6 +131,8 @@ export function mezclar(guardado: Partial<Ajustes> | null): Ajustes {
     aj.promos = [{ id: 'fin2026', nombre: 'Fin de año', entrega: '2026-12-31', entregaHasta: '13:00', devolucion: '2027-01-04', total: 10500, activa: true }];
   // Un error del panel guardó los días cerrados («24/12, 25/12…») en el teléfono: se vuelve al de siempre.
   if (/\d\/\d/.test(aj.telefono ?? '')) aj.telefono = AJUSTES_DEFAULT.telefono;
+  // Paso Carrasco es Canelones: paga recargo (pedido 2/1/27). Para no cobrarlo, poné 0 en vez de borrarlo.
+  if (aj.recargoLejos && !Object.keys(aj.recargoLejos).some((k) => k.toLowerCase() === 'paso carrasco')) aj.recargoLejos = { ...aj.recargoLejos, 'Paso Carrasco': 1000 };
   // La reserva dice de qué departamento (o país) es la libreta.
   if (aj.plantillaReserva && !aj.plantillaReserva.includes('{departamento}') && aj.plantillaReserva.includes('Categoría y Vto.: {categoria}'))
     aj.plantillaReserva = aj.plantillaReserva.replace('Categoría y Vto.: {categoria}', 'Libreta de: {departamento}\nCategoría y Vto.: {categoria}');
